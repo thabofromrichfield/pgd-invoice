@@ -21,6 +21,9 @@ const SCENES=[
  {type:"shot",id:"settings",dur:3.6,eb:"Data",title:"Import, export & backup",sub:"JSON backups plus CSV for invoices, customers, products and payments",zoom:0.07},
  {type:"recap",dur:4.4,items:["Dashboard & live charts","Status filters","Bulk status updates","Follow-ups & reminders","VAT invoices & discounts","Print / PDF invoices","WhatsApp sending","Customers & products","Payments ledger","Reports","CSV & JSON import/export","Your data stays on your device"]},
  {type:"outro",dur:4.6,title:"PGD Gas Invoicing",sub:"Safe supply. Clear invoicing."}];
+const TL=process.env.TIMELINE?JSON.parse(fs.readFileSync(process.env.TIMELINE,"utf8")):null;
+if(TL) SCENES.forEach(s=>{ const k=s.id||s.type; if(TL.durs[k]) s.dur=TL.durs[k]; });
+const OUTV=process.env.OUTV||"/tmp/vid/silent.mp4";
 (async()=>{
  const browser=await puppeteer.launch({executablePath:await chromium.executablePath(),args:[...chromium.args,"--allow-file-access-from-files","--hide-scrollbars"],headless:true,defaultViewport:{width:1920,height:1080,deviceScaleFactor:1}});
  const page=await browser.newPage();
@@ -31,7 +34,7 @@ const SCENES=[
  const total=await page.evaluate(()=>TOTAL); console.log("TOTAL",total.toFixed(2));
  fs.writeFileSync("/tmp/vid/total.txt",String(total));
  if(process.argv[2]==="preview"){ for(const t of (process.argv[3]||"2").split(",").map(Number)){ await page.evaluate(t=>render(t),t); await page.screenshot({path:`/tmp/vid/prev_${t}.png`}); } await browser.close(); return; }
- const ff=spawn(FFMPEG,["-y","-f","image2pipe","-framerate",String(FPS),"-c:v","mjpeg","-i","-","-c:v","libx264","-preset","medium","-crf","18","-pix_fmt","yuv420p","-r",String(FPS),"/tmp/vid/silent.mp4"],{stdio:["pipe","ignore","pipe"]});
+ const ff=spawn(FFMPEG,["-y","-f","image2pipe","-framerate",String(FPS),"-c:v","mjpeg","-i","-","-c:v","libx264","-preset","medium","-crf","18","-pix_fmt","yuv420p","-r",String(FPS),OUTV],{stdio:["pipe","ignore","pipe"]});
  let err=""; ff.stderr.on("data",d=>err=(err+d).slice(-2000));
  const n=Math.ceil(total*FPS); const t0=Date.now();
  for(let f=0;f<n;f++){ await page.evaluate(t=>render(t),f/FPS); const buf=await page.screenshot({type:"jpeg",quality:92});

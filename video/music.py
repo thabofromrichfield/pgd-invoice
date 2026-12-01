@@ -56,6 +56,7 @@ melody = [76, None, 74, 72, None, 74, 76, None,  74, None, 71, 74, None, 71, 67,
 for b in range(nbars):
     t0 = b * bar; root, ch = prog[b % 4]
     section = 0 if b < 2 else (1 if b < 4 else 2)
+    if b >= 8 and (b // 8) % 3 == 2: section = 1   # gentle breakdown for variety
     add(pad([m - 12 for m in ch[:3]], bar + 0.6), t0, 0, 1.0)
     for k in range(8):
         add(piano(ch[arp_pat[k]] + (12 if section == 2 and k % 4 == 3 else 0), beat * 1.6, 0.75 if k % 2 else 1.0), t0 + k * beat / 2, pan=-0.25 if k % 2 else 0.25)

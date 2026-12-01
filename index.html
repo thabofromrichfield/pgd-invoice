@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PGD Gas Distributors — Invoicing</title>
+<link rel="icon" href="logo.png?v=3" type="image/png">
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body class="min-h-screen flex bg-[#f7f9fc] text-[#3b4859] overflow-x-hidden">
+
+  <!-- Left Navigation Sidebar -->
+  <aside id="sidebar" class="fixed sm:static inset-y-0 left-0 z-30 w-[72px] shrink-0 bg-[#4374e0] flex flex-col items-center pt-[16px] pb-6 select-none -translate-x-full sm:translate-x-0 transition-transform duration-200">
+    <a href="#" aria-label="PGD Gas Distributors" class="w-[46px] h-[46px] rounded-[10px] bg-white p-[4px] block mb-[26px] overflow-hidden shrink-0">
+      <img src="logo.png?v=3" alt="PGD Gas" class="w-full h-full object-contain">
+    </a>
+    <nav class="flex flex-col items-center gap-[12px] w-full" aria-label="Main Navigation">
+      <button data-view="dashboard" title="Dashboard" class="nav-btn w-[46px] h-[46px] rounded-[6px] flex items-center justify-center text-white/85 hover:text-white hover:bg-[#3764cc]/50 transition-colors">
+        <svg class="w-[20px] h-[20px]" viewBox="0 0 24 24" fill="currentColor"><path d="M11.47 3.84a.75.75 0 011.06 0l8.69 8.69a.75.75 0 101.06-1.06l-8.689-8.69a2.25 2.25 0 00-3.182 0l-8.69 8.69a.75.75 0 001.061 1.06l8.69-8.69z"/><path d="M12 5.432l8.159 8.159c.03.03.06.058.091.086v6.198c0 1.035-.84 1.875-1.875 1.875H15a.75.75 0 01-.75-.75v-4.5a.75.75 0 00-.75-.75h-3a.75.75 0 00-.75.75V21a.75.75 0 01-.75.75H5.625a1.875 1.875 0 01-1.875-1.875v-6.198a2.29 2.29 0 00.091-.086L12 5.43z"/></svg>
+      </button>
+      <button data-view="invoices" title="Invoices" class="nav-btn w-[46px] h-[46px] rounded-[6px] flex items-center justify-center text-white/85 hover:text-white hover:bg-[#3764cc]/50 transition-colors">
+        <svg class="w-[20px] h-[20px]" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" clip-rule="evenodd" d="M5.625 1.5c-1.036 0-1.875.84-1.875 1.875v17.25c0 1.035.84 1.875 1.875 1.875h12.75c1.035 0 1.875-.84 1.875-1.875V12.75A3.75 3.75 0 0016.5 9h-1.875a1.875 1.875 0 01-1.875-1.875V5.25A3.75 3.75 0 009 1.5H5.625zM7.5 15a.75.75 0 01.75-.75h7.5a.75.75 0 010 1.5h-7.5A.75.75 0 017.5 15zm.75 2.25a.75.75 0 000 1.5H12a.75.75 0 000-1.5H8.25z"/><path d="M12.971 1.816A5.23 5.23 0 0114.25 5.25v1.875c0 .207.168.375.375.375H16.5a5.23 5.23 0 013.434 1.279 9.768 9.768 0 00-6.963-6.963z"/></svg>
+      </button>
+      <button data-view="customers" title="Customers" class="nav-btn w-[46px] h-[46px] rounded-[6px] flex items-center justify-center text-white/85 hover:text-white hover:bg-[#3764cc]/50 transition-colors">
+        <svg class="w-[21px] h-[21px]" viewBox="0 0 24 24" fill="currentColor"><path d="M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zm6.5 1a2.75 2.75 0 100-5.5 2.75 2.75 0 000 5.5zM9 13c-3.33 0-6 1.67-6 3.75V18.5h12v-1.75C15 14.67 12.33 13 9 13zm6.5 1c-.62 0-1.21.08-1.76.22 1.38.77 2.26 1.84 2.26 3.03V18.5h5v-1.25c0-1.79-2.46-3.25-5.5-3.25z"/></svg>
+      </button>
+      <button data-view="products" title="Services & Products" class="nav-btn w-[46px] h-[46px] rounded-[6px] flex items-center justify-center text-white/85 hover:text-white hover:bg-[#3764cc]/50 transition-colors">
+        <svg class="w-[20px] h-[20px]" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" clip-rule="evenodd" d="M5.25 2.25a3 3 0 00-3 3v4.318a3 3 0 00.879 2.121l9.58 9.581c.92.92 2.39 1.186 3.548.428a18.849 18.849 0 005.441-5.44c.758-1.16.492-2.629-.428-3.548l-9.58-9.581a3 3 0 00-2.122-.879H5.25zM6.375 7.5a1.125 1.125 0 100-2.25 1.125 1.125 0 000 2.25z"/></svg>
+      </button>
+      <button data-view="payments" title="Payments" class="nav-btn w-[46px] h-[46px] rounded-[6px] flex items-center justify-center text-white/85 hover:text-white hover:bg-[#3764cc]/50 transition-colors">
+        <svg class="w-[20px] h-[20px]" viewBox="0 0 24 24" fill="currentColor"><path d="M2.25 8.25a3 3 0 013-3h13.5a3 3 0 013 3v.75a.75.75 0 01-.75.75 1.5 1.5 0 000 3 .75.75 0 01.75.75v.75a3 3 0 01-3 3H5.25a3 3 0 01-3-3v-6z"/><path d="M6 12.75a.75.75 0 01.75-.75h.75a.75.75 0 010 1.5h-.75A.75.75 0 016 12.75z"/></svg>
+      </button>
+      <button data-view="reports" title="Reports" class="nav-btn w-[46px] h-[46px] rounded-[6px] flex items-center justify-center text-white/85 hover:text-white hover:bg-[#3764cc]/50 transition-colors">
+        <svg class="w-[20px] h-[20px]" viewBox="0 0 24 24" fill="currentColor"><path d="M3 3v18h18v-2H5V3H3z"/><path d="M7 15l4-5 3 3 5-7h2v2l-6.5 9-3-3L8 18H7z"/></svg>
+      </button>
+      <button data-view="settings" title="Settings & Backup" class="nav-btn w-[46px] h-[46px] rounded-[6px] flex items-center justify-center text-white/85 hover:text-white hover:bg-[#3764cc]/50 transition-colors">
+        <svg class="w-[20px] h-[20px]" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" clip-rule="evenodd" d="M9.401 3.003c1.155-2 4.043-2 5.197 0l1.355 2.347a10.06 10.06 0 012.25 1.3l2.659-.532c2.205-.44 4.06 1.414 3.62 3.62l-.532 2.66a10.06 10.06 0 011.3 2.25l2.347 1.354c2 1.155 2 4.043 0 5.198l-2.347 1.354a10.06 10.06 0 01-1.3 2.25l.532 2.659c.44 2.205-1.414 4.06-3.62 3.62l-2.66-.532a10.06 10.06 0 01-2.25 1.3l-1.354 2.347c-1.155 2-4.043 2-5.198 0l-1.354-2.347a10.06 10.06 0 01-2.25-1.3l-2.66.532c-2.205.44-4.06-1.414-3.62-3.62l.532-2.66a10.06 10.06 0 01-1.3-2.25L3.003 19.6c-2-1.155-2-4.043 0-5.198l2.347-1.355a10.06 10.06 0 011.3-2.25l-.532-2.659c-.44-2.205 1.414-4.06 3.62-3.62l2.66.532a10.06 10.06 0 012.25-1.3l1.354-2.347zM12 8.25a3.75 3.75 0 100 7.5 3.75 3.75 0 000-7.5z"/></svg>
+      </button>
+    </nav>
+    <div class="flex-1"></div>
+    <a href="https://wa.me/27731382268" target="_blank" rel="noopener" title="WhatsApp PGD" class="w-[46px] h-[46px] rounded-[6px] flex items-center justify-center text-white/85 hover:text-white hover:bg-[#3764cc]/50 transition-colors">
+      <svg class="w-[20px] h-[20px]" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 00-8.6 15.1L2 22l5-1.3A10 10 0 1012 2zm5.2 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.4-.7-2.9-1.2-4.7-4.1-4.9-4.3-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.5c-.1.1-.3.3-.1.6.2.3.8 1.4 1.8 2.2 1.2 1.1 2.3 1.5 2.6 1.6.3.1.5.1.7-.1l1-1.2c.2-.3.4-.2.7-.1l2 1c.3.1.5.2.6.4 0 .1 0 .7-.2 1.3z"/></svg>
+    </a>
+  </aside>
+  <div id="sidebar-scrim" class="fixed inset-0 bg-black/40 z-20 hidden sm:hidden"></div>
+
+  <!-- Right Main Container -->
+  <div class="flex-1 flex flex-col min-w-0">
+    <header class="h-[68px] bg-white border-b border-[#edf1f7] px-5 sm:px-7 flex items-center justify-between shrink-0 sticky top-0 z-10">
+      <div class="flex items-center gap-3">
+        <button id="menu-btn" class="sm:hidden p-2 text-[#4374e0]" aria-label="Menu">
+          <svg class="w-[22px] h-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+        <div class="relative w-full max-w-[260px]">
+          <span class="absolute inset-y-0 left-0 pl-[12px] flex items-center pointer-events-none text-[#a3b1c6]">
+            <svg class="w-[15px] h-[15px]" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8.5" cy="8.5" r="5.75"/><path d="M13 13l4 4" stroke-linecap="round"/></svg>
+          </span>
+          <input id="global-search" type="text" placeholder="Search invoices…" aria-label="Search invoices"
+            class="w-full h-[36px] pl-[36px] pr-3 text-[13px] text-[#3b4859] placeholder-[#a3b1c6] bg-white border border-[#e6ebf2] rounded-[6px] focus:outline-none focus:border-[#4374e0] transition-colors">
+        </div>
+      </div>
+      <div class="flex items-center gap-4 sm:gap-6 ml-4">
+        <button id="bell-btn" type="button" aria-label="Overdue invoices" class="relative p-1.5 text-[#9ab0d1] hover:text-[#4374e0] transition-colors focus:outline-none">
+          <svg class="w-[21px] h-[21px]" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.25a6.75 6.75 0 00-6.75 6.75v3.465c0 .672-.236 1.323-.666 1.839l-.897 1.076A1.125 1.125 0 004.55 17.25h14.9a1.125 1.125 0 00.863-1.87l-.897-1.076a2.875 2.875 0 01-.666-1.839V9A6.75 6.75 0 0012 2.25z"/><path d="M9.75 18.75a2.25 2.25 0 004.5 0h-4.5z"/></svg>
+          <span id="bell-badge" class="absolute top-[1px] -right-[4px] min-w-[19px] h-[16px] px-[4px] rounded-full bg-[#eb596e] text-white text-[10px] font-bold leading-none items-center justify-center hidden">0</span>
+        </button>
+        <button id="new-invoice-btn" class="hidden md:inline-flex items-center gap-[6px] h-[36px] px-4 rounded-[6px] bg-[#d8232a] hover:bg-[#b81c22] text-white text-[13px] font-semibold transition-colors">+ New Invoice</button>
+        <div class="w-[42px] h-[42px] rounded-full p-[2px] border border-[#e2e8f2] bg-white overflow-hidden shrink-0" title="PGD Gas Distributors">
+          <img src="logo.png?v=3" alt="PGD Gas" class="w-full h-full object-contain rounded-full">
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1 px-5 sm:px-7 pt-[24px] pb-[28px]">
+      <div class="flex flex-wrap items-end justify-between gap-3 mb-[22px]">
+        <div>
+          <h1 id="view-title" class="text-[24px] font-medium text-[#3b4859] tracking-[-0.01em] leading-tight">Dashboard</h1>
+          <div id="view-sub" class="text-[13px] text-[#7b889b] mt-[2px]"></div>
+        </div>
+        <button id="new-invoice-btn-2" class="md:hidden inline-flex items-center gap-[6px] h-[36px] px-4 rounded-[6px] bg-[#d8232a] hover:bg-[#b81c22] text-white text-[13px] font-semibold">+ New Invoice</button>
+      </div>
+      <section id="view"></section>
+    </main>
+  </div>
+
+  <!-- Invoice editor modal -->
+  <div id="modal" class="fixed inset-0 bg-black/45 z-40 hidden items-start justify-center p-4 overflow-auto">
+    <div class="bg-white rounded-[8px] max-w-[880px] w-full my-6 shadow-2xl">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-[#edf1f7]">
+        <h2 id="modal-title" class="text-[17px] font-semibold text-[#3b4859]">New Invoice</h2>
+        <button id="modal-close" class="w-[32px] h-[32px] rounded-[6px] border border-[#e6ebf2] text-[#5a687c] hover:text-[#d8232a]" aria-label="Close">✕</button>
+      </div>
+      <div id="modal-body" class="px-6 py-5"></div>
+    </div>
+  </div>
+
+  <div id="print-area"></div>
+  <input type="file" id="file-input" accept=".json,.csv" hidden>
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-[#3b4859] text-white px-5 py-3 rounded-[8px] text-[13.5px] font-medium z-50 opacity-0 pointer-events-none transition-opacity shadow-lg"></div>
+
+<script src="app.js"></script>
+</body>
+</html>

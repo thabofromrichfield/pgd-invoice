@@ -1,0 +1,70 @@
+:root{
+  --sidebar-blue:#4374e0; --sidebar-active:#3764cc; --sidebar-logo:#a4bef3;
+  --bg-main:#f7f9fc; --card-bg:#ffffff;
+  --text-primary:#3b4859; --text-secondary:#5a687c; --text-muted:#7b889b; --text-light:#99a7ba;
+  --link-blue:#4c84e8; --chart-blue:#4585eb; --chart-green:#4ed3a5; --chart-bar-green:#52d6a6;
+  --chart-orange:#f6a042; --chart-red:#eb596e;
+  --pgd-blue:#1a3a9e; --pgd-red:#d8232a;
+  --border-subtle:#edf1f7; --card-shadow:0 2px 12px rgba(28,45,90,.04);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg-main);color:var(--text-primary);-webkit-font-smoothing:antialiased}
+button{font-family:inherit;cursor:pointer}
+input,select,textarea{font-family:inherit}
+.dash-card{background:var(--card-bg);border-radius:6px;box-shadow:var(--card-shadow)}
+.donut-shadow{filter:drop-shadow(0px 4px 10px rgba(69,133,235,.14))}
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:#dce3ee;border-radius:9999px}
+.nav-btn.active{background:var(--sidebar-active);color:#fff}
+.field{width:100%;height:36px;padding:0 12px;font-size:13px;color:var(--text-primary);background:#fff;border:1px solid #e6ebf2;border-radius:6px}
+.field:focus{outline:none;border-color:var(--sidebar-blue)}
+textarea.field{height:auto;padding:9px 12px}
+label.flabel{display:block;font-size:11px;font-weight:600;letter-spacing:.4px;text-transform:uppercase;color:var(--text-muted);margin-bottom:5px}
+.btn{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 16px;border-radius:6px;font-size:13px;font-weight:600;border:0;text-decoration:none;white-space:nowrap}
+.btn-blue{background:var(--sidebar-blue);color:#fff}.btn-blue:hover{background:var(--sidebar-active)}
+.btn-red{background:var(--pgd-red);color:#fff}.btn-red:hover{background:#b81c22}
+.btn-outline{background:#fff;border:1px solid #e6ebf2;color:var(--text-secondary)}.btn-outline:hover{border-color:var(--sidebar-blue);color:var(--sidebar-blue)}
+.btn-ghost{background:transparent;color:var(--link-blue);height:auto;padding:4px 8px;font-size:12.5px}
+.btn-ghost:hover{text-decoration:underline}
+.btn-sm{height:30px;padding:0 12px;font-size:12.5px}
+.pill{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.4px;padding:3px 10px;border-radius:9999px;text-transform:uppercase}
+.pill.draft{background:#eef2f8;color:var(--text-muted)}
+.pill.sent{background:#e3edfd;color:var(--chart-blue)}
+.pill.paid{background:#e2f8ef;color:#1d9e75}
+.pill.overdue{background:#fde8ec;color:var(--chart-red)}
+.pill.partial{background:#fdf1de;color:#d98a1f}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{text-align:left;font-size:11px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;color:var(--text-muted);padding:10px 12px;border-bottom:1px solid var(--border-subtle)}
+.tbl td{padding:12px;border-bottom:1px solid #f0f3f8;vertical-align:middle}
+.tbl tbody tr:hover{background:#f7f9fc}
+.num-r{text-align:right}
+.empty{padding:40px 20px;text-align:center;color:var(--text-muted);font-size:13.5px}
+#toast.show{opacity:1}
+#modal.open{display:flex}
+#sidebar.open{transform:none}
+#bell-badge.show{display:flex}
+
+/* Print invoice (A4, PGD branding) */
+#print-area{display:none}
+@media print{
+  body{background:#fff}
+  #sidebar,#sidebar-scrim,header,main,#modal,#toast{display:none!important}
+  #print-area{display:block}
+  .inv{font-family:Arial,sans-serif;color:#14213d;padding:8mm}
+  .inv-head{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:4px solid #1a3a9e;padding-bottom:12px}
+  .inv-head img{width:190px}
+  .inv-title{font-size:30px;font-weight:900;color:#d8232a;letter-spacing:1px;text-align:right}
+  .inv-meta{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin:16px 0;font-size:12.5px}
+  .inv-meta h4{margin:0 0 5px;font-size:11px;letter-spacing:1px;color:#1a3a9e;text-transform:uppercase}
+  .inv table{width:100%;border-collapse:collapse;font-size:12.5px}
+  .inv th{background:#1a3a9e;color:#fff;padding:8px;text-align:left}
+  .inv td{padding:8px;border-bottom:1px solid #dbe3ef}
+  .inv .tot{margin-left:auto;width:260px;margin-top:10px}
+  .inv .tot .row{display:flex;justify-content:space-between;padding:4px 0;font-size:13px}
+  .inv .tot .grand{font-weight:900;font-size:16px;border-top:2px solid #d8232a;padding-top:8px}
+  .inv-foot{margin-top:22px;font-size:11px;color:#5b6b82;border-top:1px solid #dbe3ef;padding-top:10px;line-height:1.6}
+  .inv .paid-stamp{border:3px solid #0e7c4a;color:#0e7c4a;font-weight:900;padding:4px 14px;border-radius:8px;display:inline-block;transform:rotate(-6deg);font-size:18px;letter-spacing:2px}
+  @page{size:A4;margin:12mm}
+}

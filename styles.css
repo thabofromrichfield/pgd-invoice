@@ -68,3 +68,41 @@ label.flabel{display:block;font-size:11px;font-weight:600;letter-spacing:.4px;te
   .inv .paid-stamp{border:3px solid #0e7c4a;color:#0e7c4a;font-weight:900;padding:4px 14px;border-radius:8px;display:inline-block;transform:rotate(-6deg);font-size:18px;letter-spacing:2px}
   @page{size:A4;margin:12mm}
 }
+
+/* ---------- Status filter tabs ---------- */
+.status-tabs{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
+.stab{display:flex;flex-direction:column;align-items:flex-start;min-width:112px;padding:10px 14px;background:#fff;border:1px solid #e6ebf2;border-radius:8px;text-align:left;cursor:pointer;transition:border-color .15s,box-shadow .15s}
+.stab:hover{border-color:var(--sidebar-blue)}
+.stab.active{border-color:var(--sidebar-blue);box-shadow:inset 0 -3px 0 var(--sidebar-blue)}
+.stab-label{font-size:11px;font-weight:600;letter-spacing:.4px;text-transform:uppercase;color:var(--text-muted)}
+.stab-n{font-size:20px;font-weight:600;color:var(--text-primary);line-height:1.2}
+.stab-amt{font-size:11.5px;color:#7b889b}
+.stab-overdue .stab-n,.stab-followup .stab-n{color:var(--chart-red)}
+.stab-paid .stab-n{color:#1d9e75}
+.stab-partial .stab-n,.stab-due .stab-n{color:#d98a1f}
+.stab-outstanding .stab-n{color:var(--pgd-red)}
+.chip{display:inline-flex;align-items:center;gap:6px;background:#e3edfd;color:var(--sidebar-active);font-size:12px;font-weight:600;padding:4px 6px 4px 10px;border-radius:9999px}
+.chip button{background:transparent;border:0;color:inherit;cursor:pointer;font-size:11px;padding:0 4px}
+.bulk-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:#eef4ff;border:1px solid #cfdcf7;border-radius:8px;padding:8px 12px;margin-bottom:12px;font-size:13px;color:var(--text-primary)}
+.row-sel{background:#f2f6ff}
+.status-sel{border:0;cursor:pointer;appearance:none;-webkit-appearance:none;padding-right:20px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%237b889b'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 7px center}
+.tbl tfoot td{border-bottom:0;background:#fafbfd}
+.fu-stat{background:#f7f9fc;border:1px solid #eef2f8;border-radius:8px;padding:10px 12px;display:flex;flex-direction:column}
+.fu-stat span{font-size:10.5px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;color:var(--text-muted)}
+.fu-stat strong{font-size:15px;color:var(--text-primary);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fu-stat em{font-style:normal;font-size:11.5px;color:#7b889b}
+.fu-hist{font-size:12.5px;padding:8px 0;border-bottom:1px solid #f0f3f8;color:var(--text-secondary)}
+
+/* ---------- Interactive charts ---------- */
+.donut-seg{cursor:pointer;transition:stroke-width .15s}
+.donut-seg:hover{stroke-width:22}
+.legend-btn{background:transparent;border:0;padding:3px 4px;border-radius:4px;cursor:pointer}
+.legend-btn:hover{background:#f0f4fb}
+.bar-col{background:transparent;border:0;padding:0;cursor:pointer}
+.bar{position:relative;transition:background .15s}
+.bar-col:hover .bar{background:#2fbf8c}
+.bar-tip{position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);background:var(--text-primary);color:#fff;font-size:10.5px;font-weight:600;padding:3px 7px;border-radius:4px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .15s}
+.bar-col:hover .bar-tip{opacity:1}
+.click-row{cursor:pointer;border-radius:5px;transition:background .15s}
+.click-row:hover{background:#f5f8fd}
+@media print{.status-tabs,.bulk-bar{display:none}}

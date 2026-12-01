@@ -78,7 +78,7 @@ function persistInvoice(inv){
   const clash=state.invoices.find(i=>i.id!==inv.id && i.number===inv.number);
   if(clash){ inv.number=nextNumber(); toast("Number already used — reassigned to "+inv.number); }
   else if(inv.number==="PGD-"+state.settings.nextSeq) state.settings.nextSeq++;
-  syncSeq(); normalizeStatus(inv);
+  syncSeq(); normalizeStatus(inv); if(inv.status==="paid") inv.nextFollowUp="";
   const ix=state.invoices.findIndex(i=>i.id===inv.id);
   const copy=JSON.parse(JSON.stringify(inv));
   if(ix>=0) state.invoices[ix]=copy; else state.invoices.push(copy);
@@ -90,7 +90,12 @@ let toastT;
 function toast(msg){ const t=$("#toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove("show"),2600); }
 
 /* ---------- Router ---------- */
-let view="dashboard", editingId=null, filter={q:"",status:"all",from:"",to:""};
+let view="dashboard", editingId=null;
+const FILTER0={q:"",status:"all",from:"",to:"",customer:"",product:""};
+let filter={...FILTER0}, payFilter={month:""}, selected=new Set();
+/* Jump to the invoice list with a preset filter (used by charts, lists, bell). */
+function showInvoices(f){ filter={...FILTER0,...f}; selected.clear(); go("invoices"); }
+function showPayments(month){ payFilter={month:month||""}; go("payments"); }
 const TITLES={dashboard:["Dashboard","Overview of sales, payments and outstanding invoices."],
   invoices:["Invoices","Create, send, track and export PGD Gas invoices."],
   customers:["Customers","Homes, restaurants, caterers and local trade."],
@@ -107,8 +112,8 @@ $("#menu-btn").onclick=()=>{ $("#sidebar").classList.toggle("open"); $("#sidebar
 $("#sidebar-scrim").onclick=closeSidebar;
 $("#new-invoice-btn").onclick=()=>openInvoice();
 $("#new-invoice-btn-2").onclick=()=>openInvoice();
-$("#global-search").addEventListener("keydown",e=>{ if(e.key==="Enter"){ filter.q=e.target.value; go("invoices"); }});
-$("#bell-btn").onclick=()=>{ filter.status="overdue"; go("invoices"); };
+$("#global-search").addEventListener("keydown",e=>{ if(e.key==="Enter") showInvoices({q:e.target.value}); });
+$("#bell-btn").onclick=()=>showInvoices({status:"followup"});
 
 /* ---------- Dashboard ---------- */
 function renderDashboard(){
@@ -123,29 +128,30 @@ function renderDashboard(){
   const pct = v => totalInvoiced>0 ? Math.max(0, v/totalInvoiced*100) : 0;
   const draftVal = Math.max(0, totalInvoiced - collected - dueVal - overdueVal);
   const segs=[
-    {label:"Paid", color:"#4ed3a5", pct:pct(collected)},
-    {label:"Due Date", color:"#f6a042", pct:pct(dueVal)},
-    {label:"Overdue", color:"#eb596e", pct:pct(overdueVal)},
-    {label:"Invoiced", color:"#4585eb", pct:pct(draftVal)}
+    {label:"Paid", color:"#4ed3a5", pct:pct(collected), val:collected, go:"paid"},
+    {label:"Due Date", color:"#f6a042", pct:pct(dueVal), val:dueVal, go:"due"},
+    {label:"Overdue", color:"#eb596e", pct:pct(overdueVal), val:overdueVal, go:"overdue"},
+    {label:"Invoiced", color:"#4585eb", pct:pct(draftVal), val:draftVal, go:"draft"}
   ];
   const donut = donutSVG(segs);
 
   /* Payments bar chart — last 6 months collected */
   const months=[]; const now=new Date();
-  for(let k=5;k>=0;k--){ const d=new Date(now.getFullYear(),now.getMonth()-k,1); months.push({key:d.toISOString().slice(0,7), label:d.toLocaleDateString("en-ZA",{month:"short"})}); }
-  const vals=months.map(m=>invs.filter(i=>i.date.slice(0,7)===m.key).reduce((s,i)=>s+calc(i).paid,0));
+  for(let k=5;k>=0;k--){ const d=new Date(now.getFullYear(),now.getMonth()-k,1); months.push({key:localISO(d).slice(0,7), label:d.toLocaleDateString("en-ZA",{month:"short"})}); }
+  /* Bucket by the date money came in (payment date), not the invoice date. */
+  const vals=months.map(m=>invs.reduce((s,i)=>s+(i.payments||[]).filter(p=>String(p.date).slice(0,7)===m.key).reduce((a,p)=>a+(+p.amount||0),0),0));
   const maxV=Math.max(...vals,1);
   const step = maxV>=1000 ? 1000 : maxV>=100 ? 100 : 10;
   const yTicks=[1,.75,.5,.25,0].map(f=>Math.round(maxV*f/step)*step);
 
   /* Top paying customers */
   const byCust={};
-  invs.forEach(i=>{ const c=custById(i.customerId); if(!c) return; byCust[c.id]=byCust[c.id]||{name:c.name,paid:0}; byCust[c.id].paid+=calc(i).paid; });
-  const topCust=Object.values(byCust).sort((a,b)=>b.paid-a.paid).slice(0,5);
+  invs.forEach(i=>{ const c=custById(i.customerId); if(!c) return; byCust[c.id]=byCust[c.id]||{id:c.id,name:c.name,paid:0}; byCust[c.id].paid+=calc(i).paid; });
+  const topCust=Object.values(byCust).filter(c=>c.paid>0).sort((a,b)=>b.paid-a.paid).slice(0,5);
 
   /* Top selling products */
   const byProd={};
-  invs.forEach(i=>i.items.forEach(it=>{ byProd[it.name]=byProd[it.name]||{name:it.name,price:it.price,rev:0,qty:0}; byProd[it.name].rev+=(+it.qty||0)*(+it.price||0); byProd[it.name].qty+=+it.qty||0; }));
+  invs.forEach(i=>i.items.forEach(it=>{ if(!it.name) return; byProd[it.name]=byProd[it.name]||{name:it.name,price:it.price,rev:0,qty:0}; byProd[it.name].rev+=(+it.qty||0)*(+it.price||0); byProd[it.name].qty+=+it.qty||0; }));
   const topProd=Object.values(byProd).sort((a,b)=>b.rev-a.rev).slice(0,5);
 
   /* Activity timeline */
@@ -180,13 +186,14 @@ function renderDashboard(){
           </div>
           <div class="relative flex items-center justify-center my-[14px]">
             ${donut}
-            <div class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
+            <div class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none" id="donut-center">
               <span class="text-[20px] font-semibold text-[#3b4859] tracking-[-0.01em] leading-tight">${fmtShort(totalInvoiced)}</span>
               <span class="text-[13px] text-[#99a7ba] mt-[3px]">invoiced</span>
+              <span class="text-[11px] text-[#4c84e8] mt-[4px] pointer-events-auto cursor-pointer" data-go="all">View all →</span>
             </div>
           </div>
           <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pt-[4px] px-[2px]">
-            ${segs.map(s=>`<div class="flex items-center gap-[7px]"><span class="w-[11px] h-[11px] rounded-[3px] inline-block shrink-0" style="background:${s.color}"></span><span class="text-[11.5px] font-medium text-[#5a687c]">${s.label}</span></div>`).join("")}
+            ${segs.map(s=>`<button class="legend-btn flex items-center gap-[7px]" data-go="${s.go}" title="${s.label}: ${fmt(s.val)} (${Math.round(s.pct)}%) — click to view"><span class="w-[11px] h-[11px] rounded-[3px] inline-block shrink-0" style="background:${s.color}"></span><span class="text-[11.5px] font-medium text-[#5a687c]">${s.label}</span></button>`).join("")}
           </div>
         </section>
 
@@ -205,13 +212,13 @@ function renderDashboard(){
                   <div class="w-full border-t border-[#eef2f8]"></div><div class="w-full border-t border-[#eef2f8]"></div><div class="w-full border-t border-[#eef2f8]"></div><div class="w-full border-t border-[#eef2f8]"></div><div class="w-full border-t border-[#eef2f8]"></div>
                 </div>
                 <div class="relative z-10 h-full grid grid-cols-6 items-end px-[6px]">
-                  ${vals.map((v,i)=>`<div class="flex justify-center h-full items-end"><div class="w-[16px] bg-[#52d6a6] rounded-t-[6px] transition-opacity hover:opacity-90" style="height:${Math.max(2,v/maxV*100)}%" title="${months[i].label}: ${fmt(v)}"></div></div>`).join("")}
+                  ${vals.map((v,i)=>`<button class="bar-col flex justify-center h-full items-end" data-month="${months[i].key}" title="${months[i].label}: ${fmt(v)} collected — click to view payments"><div class="bar w-[16px] bg-[#52d6a6] rounded-t-[6px]" style="height:${Math.max(2,v/maxV*100)}%"><span class="bar-tip">${fmtShort(v)}</span></div></button>`).join("")}
                 </div>
               </div>
             </div>
             <div class="flex mt-[12px]">
               <div class="w-[44px] shrink-0"></div>
-              <div class="flex-1 grid grid-cols-6 px-[6px] text-center text-[11.5px] font-medium text-[#5a687c]">${months.map(m=>`<span>${m.label}</span>`).join("")}</div>
+              <div class="flex-1 grid grid-cols-6 px-[6px] text-center text-[11.5px] font-medium text-[#5a687c]">${months.map(m=>`<button class="hover:text-[#4c84e8]" data-month="${m.key}">${m.label}</button>`).join("")}</div>
             </div>
           </div>
         </section>
@@ -221,7 +228,7 @@ function renderDashboard(){
         <section class="dash-card px-[24px] pt-[22px] pb-[18px] flex flex-col justify-between">
           <h2 class="text-[17px] font-medium text-[#3b4859] mb-[14px]">Top Paying Customers</h2>
           ${topCust.length?`<div class="divide-y divide-[#f0f3f8]">${topCust.map((c,i)=>`
-            <div class="py-[13.5px] flex items-center justify-between text-[12.5px]">
+            <div class="py-[13.5px] flex items-center justify-between text-[12.5px] click-row" data-custgo="${c.id}" title="View invoices for ${esc(c.name)}">
               <div class="flex items-center gap-[18px] min-w-0"><span class="w-[12px] text-[#6c7a8e] font-medium shrink-0">${i+1}</span><span class="text-[#4c84e8] font-medium truncate">${esc(c.name)}</span></div>
               <span class="text-[#3b4859] font-medium tabular-nums ml-3 shrink-0">${fmt(c.paid)}</span>
             </div>`).join("")}</div>`:`<div class="empty">No payments yet.</div>`}
@@ -230,7 +237,7 @@ function renderDashboard(){
         <section class="dash-card px-[24px] pt-[22px] pb-[18px] flex flex-col justify-between">
           <h2 class="text-[17px] font-medium text-[#3b4859] mb-[14px]">Top Selling Services/Products</h2>
           ${topProd.length?`<div class="divide-y divide-[#f0f3f8]">${topProd.map((p,i)=>`
-            <div class="py-[13.5px] flex items-center justify-between text-[12.5px] gap-2">
+            <div class="py-[13.5px] flex items-center justify-between text-[12.5px] gap-2 click-row" data-prodgo="${esc(p.name)}" title="View invoices containing ${esc(p.name)}">
               <div class="flex items-center gap-[16px] min-w-0 flex-1"><span class="w-[12px] text-[#6c7a8e] font-medium shrink-0">${i+1}</span><span class="text-[#4c84e8] font-medium truncate">${esc(p.name)}</span></div>
               <div class="flex items-center gap-[22px] shrink-0">
                 <span class="text-[#5a687c] tabular-nums">${fmt(p.price)}</span>
@@ -249,11 +256,22 @@ function renderDashboard(){
       </div>`:`<div class="empty">Invoice activity will appear here.</div>`}
     </section>
   </div>`;
+  $$("#view [data-go]").forEach(b=>b.onclick=()=>showInvoices({status:b.dataset.go}));
+  $$("#view [data-month]").forEach(b=>b.onclick=()=>showPayments(b.dataset.month));
+  $$("#view [data-custgo]").forEach(b=>b.onclick=()=>showInvoices({customer:b.dataset.custgo}));
+  $$("#view [data-prodgo]").forEach(b=>b.onclick=()=>showInvoices({product:b.dataset.prodgo}));
+  $$("#view [data-actinv]").forEach(b=>b.onclick=()=>openInvoice(b.dataset.actinv));
+  /* Donut hover: show segment value in the centre. */
+  const center=$("#donut-center"), centerHTML=center?center.innerHTML:"";
+  $$("#view .donut-seg").forEach(el=>{ const sg=segs[+el.dataset.i];
+    el.onmouseenter=()=>{ center.innerHTML=`<span class="text-[18px] font-semibold" style="color:${sg.color}">${fmtShort(sg.val)}</span><span class="text-[12.5px] text-[#5a687c] mt-[3px]">${sg.label} · ${Math.round(sg.pct)}%</span><span class="text-[11px] text-[#4c84e8] mt-[4px]">Click to view</span>`; };
+    el.onmouseleave=()=>{ center.innerHTML=centerHTML; $$("#view #donut-center [data-go]").forEach(b=>b.onclick=()=>showInvoices({status:"all"})); };
+    el.onclick=()=>showInvoices({status:sg.go}); });
   updateBell();
 }
 function donutSVG(segs){
   const r=78, C=2*Math.PI*r; let off=0;
-  const circles=segs.filter(s=>s.pct>0.5).map(s=>{ const len=s.pct/100*C; const el=`<circle cx="100" cy="100" r="${r}" fill="none" stroke="${s.color}" stroke-width="16" stroke-dasharray="${len.toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}"/>`; off+=len; return el; }).join("");
+  const circles=segs.map((s,i)=>({...s,i})).filter(s=>s.pct>0.5).map(s=>{ const len=s.pct/100*C; const el=`<circle class="donut-seg" data-i="${s.i}" cx="100" cy="100" r="${r}" fill="none" stroke="${s.color}" stroke-width="16" stroke-dasharray="${len.toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}"><title>${s.label}: ${fmt(s.val)} (${Math.round(s.pct)}%)</title></circle>`; off+=len; return el; }).join("");
   return `<svg class="w-[196px] h-[196px] donut-shadow" viewBox="0 0 200 200"><g transform="rotate(-90 100 100)">${circles||`<circle cx="100" cy="100" r="${r}" fill="none" stroke="#eef2f8" stroke-width="16"/>`}</g></svg>`;
 }
 function activityItem(e){
@@ -269,7 +287,7 @@ function activityItem(e){
       <div class="text-[11px] font-medium text-[#6c7a8e] mt-[1px]">${dateStr}</div>
     </div>
     <div class="relative z-10 w-[28px] h-[28px] rounded-full bg-white border border-[#e6ecf5] flex items-center justify-center shrink-0">${icons[e.type]}</div>
-    <div class="flex-1 min-w-0 border border-[#e6ecf5] rounded-[5px] px-[13px] py-[9px] bg-white">
+    <div class="flex-1 min-w-0 border border-[#e6ecf5] rounded-[5px] px-[13px] py-[9px] bg-white click-row" data-actinv="${e.inv.id}" title="Open invoice ${esc(e.inv.number)}">
       <div class="text-[12.5px] font-semibold text-[#3b4859] leading-snug">${titles[e.type]}</div>
       <p class="text-[11px] text-[#6c7a8e] leading-[1.45] mt-[2px] break-words">
         Invoice <span class="text-[#4585eb] font-medium">${esc(e.inv.number)}</span> of <strong class="font-semibold text-[#3b4859]">${fmt(e.amount)}</strong>${c?` for ${esc(c.name)}`:""}${e.type==="paid"?" has been paid and added to your account.":e.type==="sent"?" has been sent to the customer.":" has been generated and is ready to be sent."}
@@ -278,46 +296,195 @@ function activityItem(e){
   </div>`;
 }
 function updateBell(){
-  const n=state.invoices.filter(i=>statusOf(i)==="overdue").length;
+  const n=state.invoices.filter(needsFollowUp).length;
   const b=$("#bell-badge"); b.textContent=n; b.classList.toggle("show",n>0); b.classList.toggle("hidden",n===0);
 }
 
 /* ---------- Invoices list ---------- */
-function renderInvoices(){
+/* Status groups used by filter tabs, charts and bulk actions. */
+const STATUS_TABS=[
+  {id:"all",label:"All"},
+  {id:"outstanding",label:"Not paid"},
+  {id:"overdue",label:"Overdue"},
+  {id:"due",label:"Due (not late)"},
+  {id:"partial",label:"Part paid"},
+  {id:"followup",label:"Follow-up due"},
+  {id:"paid",label:"Paid"},
+  {id:"draft",label:"Draft"}];
+const daysLate=inv=>{ const d=Math.floor((new Date(today()+"T00:00:00")-new Date(inv.due+"T00:00:00"))/864e5); return d>0?d:0; };
+const lastFollowUp=inv=>(inv.followUps||[]).slice(-1)[0];
+function needsFollowUp(inv){ const st=statusOf(inv); if(!["sent","partial","overdue"].includes(st)) return false;
+  if(inv.nextFollowUp) return inv.nextFollowUp<=today();
+  return st==="overdue"; }
+function matchStatus(inv,f){ const st=statusOf(inv);
+  switch(f){ case "all": return true;
+    case "outstanding": return ["sent","partial","overdue"].includes(st);
+    case "due": return ["sent","partial"].includes(st);
+    case "followup": return needsFollowUp(inv);
+    default: return st===f; } }
+function filteredInvoices(f=filter){
   let list=[...state.invoices].sort((a,b)=>b.date.localeCompare(a.date)||b.number.localeCompare(a.number));
-  if(filter.status!=="all") list=list.filter(i=>statusOf(i)===filter.status);
-  if(filter.from) list=list.filter(i=>i.date>=filter.from);
-  if(filter.to) list=list.filter(i=>i.date<=filter.to);
-  if(filter.q){ const q=filter.q.toLowerCase(); list=list.filter(i=>i.number.toLowerCase().includes(q)||(custById(i.customerId)||{}).name?.toLowerCase().includes(q)); }
+  if(f.customer) list=list.filter(i=>i.customerId===f.customer);
+  if(f.product) list=list.filter(i=>i.items.some(it=>it.name===f.product));
+  if(f.from) list=list.filter(i=>i.date>=f.from);
+  if(f.to) list=list.filter(i=>i.date<=f.to);
+  if(f.q){ const q=f.q.toLowerCase(); list=list.filter(i=>i.number.toLowerCase().includes(q)||((custById(i.customerId)||{}).name||"").toLowerCase().includes(q)); }
+  return list;
+}
+function renderInvoices(){
+  const base=filteredInvoices();
+  const list=base.filter(i=>matchStatus(i,filter.status));
+  [...selected].forEach(id=>{ if(!list.some(i=>i.id===id)) selected.delete(id); });
+  const tabs=STATUS_TABS.map(t=>{ const l=base.filter(i=>matchStatus(i,t.id)); const amt=l.reduce((s,i)=>s+(t.id==="paid"||t.id==="all"||t.id==="draft"?calc(i).total:calc(i).balance),0);
+    return {...t,n:l.length,amt}; });
+  const chips=[];
+  if(filter.customer){ const c=custById(filter.customer); chips.push(["customer","Customer: "+(c?c.name:"?")]); }
+  if(filter.product) chips.push(["product","Item: "+filter.product]);
+  if(filter.q) chips.push(["q","Search: "+filter.q]);
+  if(filter.from||filter.to) chips.push(["dates","Dates: "+(filter.from||"…")+" → "+(filter.to||"…")]);
+  const tot=list.reduce((a,i)=>{ const t=calc(i); a.total+=t.total; a.paid+=t.paid; a.bal+=t.balance; return a; },{total:0,paid:0,bal:0});
+  const allSel=list.length>0 && list.every(i=>selected.has(i.id));
   $("#view").innerHTML=`
-  <div class="flex flex-wrap gap-3 mb-[18px] items-center">
+  <div class="status-tabs mb-[14px]">${tabs.map(t=>`<button class="stab ${filter.status===t.id?"active":""} stab-${t.id}" data-tab="${t.id}">
+     <span class="stab-label">${t.label}</span><span class="stab-n">${t.n}</span>${t.id!=="all"&&t.id!=="draft"?`<span class="stab-amt">${fmtShort(t.amt)}</span>`:""}</button>`).join("")}</div>
+  <div class="flex flex-wrap gap-3 mb-[12px] items-center">
     <input class="field flex-1 min-w-[180px]" id="f-q" placeholder="Search invoice # or customer…" value="${esc(filter.q)}">
-    <select class="field w-auto" id="f-status"><option value="all">All statuses</option>${["draft","sent","partial","paid","overdue"].map(s=>`<option ${filter.status===s?"selected":""}>${s}</option>`).join("")}</select>
-    <input type="date" class="field w-auto" id="f-from" value="${filter.from}">
-    <input type="date" class="field w-auto" id="f-to" value="${filter.to}">
+    <select class="field w-auto" id="f-cust"><option value="">All customers</option>${state.customers.map(c=>`<option value="${c.id}" ${filter.customer===c.id?"selected":""}>${esc(c.name)}</option>`).join("")}</select>
+    <input type="date" class="field w-auto" id="f-from" value="${filter.from}" title="Issued from">
+    <input type="date" class="field w-auto" id="f-to" value="${filter.to}" title="Issued to">
     <button class="btn btn-red" id="f-new">+ New Invoice</button>
     <button class="btn btn-outline" id="f-csv">Export CSV</button>
   </div>
+  ${chips.length?`<div class="flex flex-wrap gap-2 mb-[12px]">${chips.map(([k,l])=>`<span class="chip">${esc(l)}<button data-chip="${k}" title="Remove filter">✕</button></span>`).join("")}<button class="btn-ghost" id="f-clear">Clear all filters</button></div>`:""}
+  <div id="bulk-bar" class="bulk-bar ${selected.size?"":"hidden"}">
+    <strong><span id="bulk-n">${selected.size}</span> selected</strong>
+    <button class="btn btn-sm btn-outline" data-bulk="sent">Mark sent</button>
+    <button class="btn btn-sm btn-outline" data-bulk="paid">Mark paid</button>
+    <button class="btn btn-sm btn-outline" data-bulk="draft">Mark draft</button>
+    <button class="btn btn-sm btn-outline" data-bulk="followup">Log follow-up</button>
+    <button class="btn btn-sm btn-outline" data-bulk="export">Export</button>
+    <button class="btn btn-sm btn-outline" style="color:#eb596e" data-bulk="delete">Delete</button>
+    <button class="btn-ghost ml-auto" data-bulk="none">Clear selection</button>
+  </div>
   <div class="dash-card px-[8px] py-[4px] overflow-x-auto">
-  ${list.length? `<table class="tbl"><thead><tr><th>Invoice</th><th>Customer</th><th>Issued</th><th>Due</th><th class="num-r">Total</th><th class="num-r">Paid</th><th class="num-r">Balance</th><th>Status</th><th></th></tr></thead><tbody>
-  ${list.map(i=>{const c=custById(i.customerId);const t=calc(i);const st=statusOf(i);return `<tr>
-    <td><span class="text-[#4c84e8] font-semibold">${esc(i.number)}</span></td><td>${esc(c?c.name:"—")}<div class="text-[12px] text-[#7b889b]">${esc(c?c.area||"":"")}</div></td>
-    <td>${i.date}</td><td>${i.due}</td><td class="num-r">${fmt(t.total)}</td><td class="num-r">${fmt(t.paid)}</td><td class="num-r"><strong>${fmt(t.balance)}</strong></td>
-    <td><span class="pill ${st}">${st}</span></td>
-    <td style="white-space:nowrap"><button class="btn-ghost" data-open="${i.id}">Open</button>
+  ${list.length? `<table class="tbl"><thead><tr><th style="width:28px"><input type="checkbox" id="sel-all" ${allSel?"checked":""} title="Select all"></th><th>Invoice</th><th>Customer</th><th>Issued</th><th>Due</th><th class="num-r">Total</th><th class="num-r">Balance</th><th>Status</th><th>Follow-up</th><th></th></tr></thead><tbody>
+  ${list.map(i=>{const c=custById(i.customerId);const t=calc(i);const st=statusOf(i);const late=daysLate(i);const lf=lastFollowUp(i);const owing=["sent","partial","overdue"].includes(st);
+    return `<tr class="${selected.has(i.id)?"row-sel":""}">
+    <td><input type="checkbox" class="sel" data-id="${i.id}" ${selected.has(i.id)?"checked":""}></td>
+    <td><button class="btn-ghost p-0 font-semibold" data-open="${i.id}">${esc(i.number)}</button></td>
+    <td>${c?`<button class="btn-ghost p-0 text-left" data-cust="${c.id}" title="Show all invoices for this customer">${esc(c.name)}</button>`:"—"}<div class="text-[12px] text-[#7b889b]">${esc(c?c.area||"":"")}</div></td>
+    <td>${i.date}</td><td>${i.due}${owing&&late?`<div class="text-[11.5px] text-[#eb596e] font-semibold">${late} day${late>1?"s":""} late</div>`:""}</td>
+    <td class="num-r">${fmt(t.total)}</td><td class="num-r"><strong>${fmt(t.balance)}</strong>${t.paid>0&&t.balance>0?`<div class="text-[11.5px] text-[#7b889b]">paid ${fmt(t.paid)}</div>`:""}</td>
+    <td><select class="status-sel pill ${st}" data-status="${i.id}" title="Change status">
+      <option value="draft" ${st==="draft"?"selected":""}>Draft</option>
+      <option value="sent" ${st==="sent"?"selected":""}>Sent</option>
+      ${st==="partial"?'<option value="partial" selected>Part paid</option>':""}
+      ${st==="overdue"?'<option value="overdue" selected>Overdue</option>':""}
+      <option value="paid" ${st==="paid"?"selected":""}>Paid</option>
+      ${owing?'<option value="__pay">Record payment…</option>':""}</select></td>
+    <td class="text-[12px]">${lf?`<div class="text-[#3b4859]">${esc(lf.method)} · ${lf.date}</div>`:owing?'<div class="text-[#99a7ba]">Not contacted</div>':""}
+      ${owing&&i.nextFollowUp?`<div class="${i.nextFollowUp<=today()?"text-[#eb596e] font-semibold":"text-[#7b889b]"}">Next: ${i.nextFollowUp}</div>`:""}</td>
+    <td style="white-space:nowrap">${owing?`<button class="btn btn-sm btn-blue" data-fu="${i.id}">Follow up</button>`:""}
     <button class="btn-ghost" data-pdf="${i.id}">PDF</button>
     <button class="btn-ghost" style="color:#eb596e" data-del="${i.id}">Delete</button></td></tr>`;}).join("")}
-  </tbody></table>` : `<div class="empty">No invoices found. <button class="btn-ghost" onclick="openInvoice()">Create your first invoice →</button></div>`}
+  </tbody><tfoot><tr><td></td><td colspan="4" class="text-[12px] font-semibold text-[#7b889b]">${list.length} invoice${list.length===1?"":"s"} shown</td><td class="num-r font-semibold">${fmt(tot.total)}</td><td class="num-r font-semibold">${fmt(tot.bal)}</td><td colspan="3"></td></tr></tfoot></table>`
+  : `<div class="empty">${state.invoices.length?`No invoices match these filters. <button class="btn-ghost" id="f-clear2">Clear filters</button>`:`No invoices yet. <button class="btn-ghost" onclick="openInvoice()">Create your first invoice →</button>`}</div>`}
   </div>`;
-  $("#f-q").oninput=e=>{filter.q=e.target.value;renderInvoices();const el=$("#f-q");el.focus();el.setSelectionRange(el.value.length,el.value.length);};
-  $("#f-status").onchange=e=>{filter.status=e.target.value;renderInvoices();};
-  $("#f-from").onchange=e=>{filter.from=e.target.value;renderInvoices();};
-  $("#f-to").onchange=e=>{filter.to=e.target.value;renderInvoices();};
+  const redraw=()=>renderInvoices();
+  $$("[data-tab]").forEach(b=>b.onclick=()=>{ filter.status=b.dataset.tab; selected.clear(); redraw(); });
+  $("#f-q").oninput=e=>{filter.q=e.target.value;redraw();const el=$("#f-q");el.focus();el.setSelectionRange(el.value.length,el.value.length);};
+  $("#f-cust").onchange=e=>{filter.customer=e.target.value;redraw();};
+  $("#f-from").onchange=e=>{filter.from=e.target.value;redraw();};
+  $("#f-to").onchange=e=>{filter.to=e.target.value;redraw();};
+  $$("[data-chip]").forEach(b=>b.onclick=()=>{ const k=b.dataset.chip; if(k==="dates"){filter.from="";filter.to="";} else filter[k]=""; redraw(); });
+  [$("#f-clear"),$("#f-clear2")].forEach(b=>b&&(b.onclick=()=>{ filter={...FILTER0}; redraw(); }));
   $("#f-new").onclick=()=>openInvoice();
   $("#f-csv").onclick=()=>exportInvoicesCSV(list);
   $$("[data-open]").forEach(b=>b.onclick=()=>openInvoice(b.dataset.open));
+  $$("[data-cust]").forEach(b=>b.onclick=()=>{ filter.customer=b.dataset.cust; redraw(); });
   $$("[data-pdf]").forEach(b=>b.onclick=()=>printInvoice(b.dataset.pdf));
-  $$("[data-del]").forEach(b=>b.onclick=()=>{ if(confirm("Delete this invoice?")){ state.invoices=state.invoices.filter(i=>i.id!==b.dataset.del); save(); render(); toast("Invoice deleted."); }});
+  $$("[data-fu]").forEach(b=>b.onclick=()=>openFollowUp(b.dataset.fu));
+  $$("[data-del]").forEach(b=>b.onclick=()=>{ if(confirm("Delete this invoice?")){ state.invoices=state.invoices.filter(i=>i.id!==b.dataset.del); selected.delete(b.dataset.del); save(); render(); toast("Invoice deleted."); }});
+  $$("[data-status]").forEach(sel=>sel.onchange=()=>{ const id=sel.dataset.status; if(sel.value==="__pay"){ openInvoice(id); setTimeout(()=>$("#e-pay-amt")?.focus(),50); return; } setStatus([id],sel.value); });
+  $$(".sel").forEach(cb=>cb.onchange=()=>{ cb.checked?selected.add(cb.dataset.id):selected.delete(cb.dataset.id); redraw(); });
+  const sa=$("#sel-all"); if(sa) sa.onchange=()=>{ list.forEach(i=>sa.checked?selected.add(i.id):selected.delete(i.id)); redraw(); };
+  $$("[data-bulk]").forEach(b=>b.onclick=()=>{ const ids=[...selected]; const a=b.dataset.bulk;
+    if(a==="none"){ selected.clear(); return redraw(); }
+    if(!ids.length) return;
+    if(a==="export") return exportInvoicesCSV(state.invoices.filter(i=>selected.has(i.id)));
+    if(a==="delete"){ if(!confirm(`Delete ${ids.length} invoice(s)? This cannot be undone.`)) return; state.invoices=state.invoices.filter(i=>!selected.has(i.id)); selected.clear(); save(); render(); return toast(ids.length+" invoice(s) deleted."); }
+    if(a==="followup") return openFollowUp(ids);
+    setStatus(ids,a); });
+}
+
+/* Change status for one or many invoices — keeps money and status consistent. */
+function setStatus(ids,status){
+  const invs=ids.map(id=>state.invoices.find(i=>i.id===id)).filter(Boolean);
+  if(status==="paid"){
+    const owing=invs.filter(i=>calc(i).balance>0.005);
+    const sum=owing.reduce((s,i)=>s+calc(i).balance,0);
+    if(owing.length && !confirm(`Mark ${invs.length>1?invs.length+" invoices":"this invoice"} as paid?\nA payment of ${fmt(sum)} will be recorded for the outstanding balance${owing.length>1?"s":""} (dated today).`)) return render();
+    owing.forEach(i=>{ i.payments.push({id:uid(),date:today(),amount:Math.round(calc(i).balance*100)/100,method:"Other",ref:"Marked paid"}); });
+    invs.forEach(i=>{ i.status="paid"; i.nextFollowUp=""; });
+  } else {
+    const locked=invs.filter(i=>calc(i).balance<=0.005 && calc(i).total>0 && i.payments.length);
+    if(locked.length && !confirm(`${locked.length} invoice(s) are fully paid. Remove their payments and mark as ${status}?`)) return render();
+    locked.forEach(i=>{ i.payments=[]; });
+    invs.forEach(i=>{ i.status=status; });
+  }
+  invs.forEach(normalizeStatus);
+  save(); render(); toast(`${invs.length} invoice${invs.length>1?"s":""} marked ${status}.`);
+}
+
+/* ---------- Follow-ups (reminders for outstanding invoices) ---------- */
+const waNumber=ph=>{ let d=String(ph||"").replace(/\D/g,""); if(d.startsWith("0")) d="27"+d.slice(1); return d.length>=11?d:""; };
+function reminderText(inv){ const c=custById(inv.customerId)||{}; const t=calc(inv); const late=daysLate(inv); const s=state.settings;
+  return `Hi ${c.name||"there"},\n\nThis is a friendly reminder from ${s.company} that invoice ${inv.number} has an outstanding balance of ${fmt(t.balance)}${late?`, which was due on ${inv.due} (${late} day${late>1?"s":""} ago)`:`, due on ${inv.due}`}.\n\n${s.bank?`Bank: ${s.bank} · Acc: ${s.account}${s.branch?` · Branch: ${s.branch}`:""}\nReference: ${inv.number}\n\n`:""}If you have already paid, please send us the proof of payment. Thank you!\n${s.company} · ${s.phone} · ${s.email}`; }
+function openFollowUp(idOrIds){
+  const ids=Array.isArray(idOrIds)?idOrIds:[idOrIds];
+  const invs=ids.map(id=>state.invoices.find(i=>i.id===id)).filter(i=>i&&calc(i).balance>0.005&&i.status!=="draft");
+  if(!invs.length) return toast("Only sent invoices with money owing can be followed up.");
+  const single=invs.length===1, inv=invs[0], c=custById(inv.customerId)||{}, t=calc(inv);
+  $("#modal-title").textContent=single?`Follow up · ${inv.number}`:`Log follow-up · ${invs.length} invoices`;
+  $("#modal").classList.add("open"); $("#modal").classList.remove("hidden");
+  const history=single?(inv.followUps||[]).slice().reverse():[];
+  const wa=waNumber(c.phone);
+  $("#modal-body").innerHTML=`
+  ${single?`<div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
+    <div class="fu-stat"><span>Customer</span><strong>${esc(c.name||"—")}</strong><em>${esc(c.phone||"no phone")}</em></div>
+    <div class="fu-stat"><span>Balance</span><strong style="color:#d8232a">${fmt(t.balance)}</strong><em>of ${fmt(t.total)}</em></div>
+    <div class="fu-stat"><span>Due</span><strong>${inv.due}</strong><em>${daysLate(inv)?daysLate(inv)+" days late":"not late yet"}</em></div>
+    <div class="fu-stat"><span>Contacted</span><strong>${(inv.followUps||[]).length}×</strong><em>${lastFollowUp(inv)?"last "+lastFollowUp(inv).date:"never"}</em></div></div>
+  <label class="flabel">Reminder message</label>
+  <textarea class="field" id="fu-msg" rows="7">${esc(reminderText(inv))}</textarea>
+  <div class="flex gap-2 flex-wrap mt-3">
+    <button class="btn btn-blue" id="fu-wa">WhatsApp ${wa?"customer":"(choose contact)"}</button>
+    ${c.email?`<button class="btn btn-outline" id="fu-mail">Email</button>`:""}
+    ${c.phone?`<a class="btn btn-outline" href="tel:${esc(c.phone)}" id="fu-call">Call ${esc(c.phone)}</a>`:""}
+    <button class="btn btn-outline" id="fu-copy">Copy message</button>
+  </div>`:`<div class="mb-4 text-[13px] text-[#5a687c]">${invs.map(i=>`<div class="flex justify-between py-1 border-b border-[#f0f3f8]"><span><strong>${esc(i.number)}</strong> · ${esc((custById(i.customerId)||{}).name||"")}</span><span>${fmt(calc(i).balance)}</span></div>`).join("")}</div>`}
+  <h3 class="text-[14px] font-semibold text-[#3b4859] mt-6 mb-2">Log this follow-up</h3>
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+    <div><label class="flabel">Contacted by</label><select class="field" id="fu-method"><option>WhatsApp</option><option>Call</option><option>Email</option><option>SMS</option><option>In person</option></select></div>
+    <div><label class="flabel">Outcome</label><select class="field" id="fu-outcome"><option>Reminder sent</option><option>Promised to pay</option><option>No answer</option><option>Disputed</option><option>Paid — awaiting proof</option></select></div>
+    <div><label class="flabel">Next follow-up</label><input type="date" class="field" id="fu-next" value="${addDays(today(),3)}"></div>
+    <div class="sm:col-span-3"><label class="flabel">Note</label><input class="field" id="fu-note" placeholder="e.g. Will pay on Friday"></div>
+  </div>
+  <div class="flex gap-2 justify-end mt-5 flex-wrap">
+    ${single?`<button class="btn btn-outline" id="fu-open">Open invoice</button>`:""}
+    <button class="btn btn-red" id="fu-save">Save follow-up</button></div>
+  ${history.length?`<h3 class="text-[14px] font-semibold text-[#3b4859] mt-6 mb-2">History</h3>${history.map(h=>`<div class="fu-hist"><strong>${h.date}</strong> · ${esc(h.method)} · ${esc(h.outcome||"")}${h.note?` — ${esc(h.note)}`:""}${h.next?`<span class="text-[#7b889b]"> · next ${h.next}</span>`:""}</div>`).join("")}`:""}`;
+  const msg=()=>$("#fu-msg").value;
+  if(single){
+    $("#fu-wa").onclick=()=>{ window.open(`https://wa.me/${wa}?text=${encodeURIComponent(msg())}`,"_blank"); $("#fu-method").value="WhatsApp"; $("#fu-outcome").value="Reminder sent"; };
+    if($("#fu-mail")) $("#fu-mail").onclick=()=>{ window.location.href=`mailto:${c.email}?subject=${encodeURIComponent("Payment reminder: invoice "+inv.number)}&body=${encodeURIComponent(msg())}`; $("#fu-method").value="Email"; };
+    if($("#fu-call")) $("#fu-call").addEventListener("click",()=>{ $("#fu-method").value="Call"; });
+    $("#fu-copy").onclick=()=>{ (navigator.clipboard?navigator.clipboard.writeText(msg()):Promise.reject()).then(()=>toast("Message copied."),()=>{ $("#fu-msg").select(); document.execCommand&&document.execCommand("copy"); toast("Message copied."); }); };
+    $("#fu-open").onclick=()=>openInvoice(inv.id);
+  }
+  $("#fu-save").onclick=()=>{ const entry={date:today(),method:$("#fu-method").value,outcome:$("#fu-outcome").value,note:$("#fu-note").value.trim(),next:$("#fu-next").value};
+    invs.forEach(i=>{ i.followUps=i.followUps||[]; i.followUps.push({id:uid(),...entry}); i.nextFollowUp=entry.next; });
+    save(); closeModal(); render(); toast(`Follow-up logged for ${invs.length} invoice${invs.length>1?"s":""}.`); };
 }
 
 /* ---------- Invoice editor ---------- */
@@ -417,7 +584,7 @@ function renderEditor(inv){
   $("#e-wa").onclick=()=>{ collect(); const c=custById(inv.customerId); const t=calc(inv);
     const lines=inv.items.map(i=>`• ${i.name} x${i.qty} — ${fmt(i.qty*i.price)}`).join("\n");
     const msg=`Hi ${c?c.name:"there"},\n\nInvoice ${inv.number} from PGD Gas Distributors\n${lines}\n\nTotal: ${fmt(t.total)}\nPaid: ${fmt(t.paid)}\nBalance due: ${fmt(t.balance)}\nDue date: ${inv.due}\n\nThank you for your business!\nPGD Gas Distributors · 073 138 2268 · info@pgdgas.co.za`;
-    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`,"_blank"); };
+    window.open(`https://wa.me/${waNumber(c&&c.phone)}?text=${encodeURIComponent(msg)}`,"_blank"); };
   refresh();
 }
 function itemRow(it,idx,prodOpts){
@@ -470,10 +637,12 @@ function renderCustomers(){
   const draw=q=>{ const list=state.customers.filter(c=>!q||(c.name+c.area+c.type).toLowerCase().includes(q.toLowerCase()));
     $("#c-table").innerHTML=list.length?`<table class="tbl"><thead><tr><th>Customer</th><th>Type</th><th>Area</th><th>Phone</th><th>Email</th><th class="num-r">Invoices</th><th class="num-r">Outstanding</th><th></th></tr></thead><tbody>
     ${list.map(c=>{const invs=state.invoices.filter(i=>i.customerId===c.id);const out=invs.reduce((s,i)=>s+calc(i).balance,0);
-      return `<tr><td><span class="text-[#4c84e8] font-semibold">${esc(c.name)}</span></td><td>${esc(c.type)}</td><td>${esc(c.area)}</td><td>${esc(c.phone)}</td><td>${esc(c.email)}</td><td class="num-r">${invs.length}</td><td class="num-r">${fmt(out)}</td>
+      return `<tr><td><button class="btn-ghost p-0 font-semibold text-left" data-cinv="${c.id}" title="View invoices">${esc(c.name)}</button></td><td>${esc(c.type)}</td><td>${esc(c.area)}</td><td>${esc(c.phone)}</td><td>${esc(c.email)}</td><td class="num-r">${invs.length?`<button class="btn-ghost p-0" data-cinv="${c.id}">${invs.length}</button>`:0}</td><td class="num-r">${out>0?`<button class="btn-ghost p-0 font-semibold" style="color:#d8232a" data-cout="${c.id}" title="View unpaid invoices">${fmt(out)}</button>`:fmt(out)}</td>
       <td style="white-space:nowrap"><button class="btn-ghost" data-edit="${c.id}">Edit</button><button class="btn-ghost" style="color:#eb596e" data-del="${c.id}">Delete</button></td></tr>`;}).join("")}
     </tbody></table>`:`<div class="empty">No customers yet. <button class="btn-ghost" onclick="editCustomer()">Add your first customer →</button></div>`;
     $$("[data-edit]").forEach(b=>b.onclick=()=>editCustomer(b.dataset.edit));
+    $$("[data-cinv]").forEach(b=>b.onclick=()=>showInvoices({customer:b.dataset.cinv}));
+    $$("[data-cout]").forEach(b=>b.onclick=()=>showInvoices({customer:b.dataset.cout,status:"outstanding"}));
     $$("[data-del]").forEach(b=>b.onclick=()=>{ const n=state.invoices.filter(i=>i.customerId===b.dataset.del).length;
       if(n) return toast(`Can't delete — customer has ${n} invoice(s). Delete those first.`);
       if(confirm("Delete this customer?")){ state.customers=state.customers.filter(c=>c.id!==b.dataset.del); save(); draw($("#c-q").value); toast("Customer deleted."); }}); };
@@ -531,19 +700,28 @@ function editProduct(id){
 
 /* ---------- Payments ---------- */
 function renderPayments(){
-  const rows=[];
+  let rows=[];
   state.invoices.forEach(i=>{(i.payments||[]).forEach(p=>rows.push({inv:i,...p}));});
+  const monthsAvail=[...new Set(rows.map(r=>String(r.date).slice(0,7)))].sort().reverse();
+  if(payFilter.month) rows=rows.filter(r=>String(r.date).slice(0,7)===payFilter.month);
+  const monthLabel=m=>new Date(m+"-01T00:00:00").toLocaleDateString("en-ZA",{month:"long",year:"numeric"});
   rows.sort((a,b)=>b.date.localeCompare(a.date));
   const total=rows.reduce((s,r)=>s+(+r.amount||0),0);
   $("#view").innerHTML=`
   <div class="grid grid-cols-1 sm:grid-cols-3 gap-[20px] mb-[20px]">
-    <div class="dash-card px-[24px] py-[20px]"><div class="text-[11px] font-semibold tracking-[.6px] text-[#7b889b]">TOTAL COLLECTED</div><div class="text-[24px] font-semibold text-[#3b4859] mt-1">${fmt(total)}</div><div class="text-[12px] text-[#7b889b]">${rows.length} payments</div></div>
-    <div class="dash-card px-[24px] py-[20px]"><div class="text-[11px] font-semibold tracking-[.6px] text-[#7b889b]">OUTSTANDING</div><div class="text-[24px] font-semibold text-[#3b4859] mt-1">${fmt(state.invoices.reduce((s,i)=>s+calc(i).balance,0))}</div><div class="text-[12px] text-[#7b889b]">Across open invoices</div></div>
-    <div class="dash-card px-[24px] py-[20px]"><div class="text-[11px] font-semibold tracking-[.6px] text-[#7b889b]">OVERDUE</div><div class="text-[24px] font-semibold text-[#eb596e] mt-1">${fmt(state.invoices.filter(i=>statusOf(i)==="overdue").reduce((s,i)=>s+calc(i).balance,0))}</div><div class="text-[12px] text-[#7b889b]">${state.invoices.filter(i=>statusOf(i)==="overdue").length} invoices past due</div></div>
+    <div class="dash-card px-[24px] py-[20px]"><div class="text-[11px] font-semibold tracking-[.6px] text-[#7b889b]">${payFilter.month?"COLLECTED · "+monthLabel(payFilter.month).toUpperCase():"TOTAL COLLECTED"}</div><div class="text-[24px] font-semibold text-[#3b4859] mt-1">${fmt(total)}</div><div class="text-[12px] text-[#7b889b]">${rows.length} payments</div></div>
+    <div class="dash-card px-[24px] py-[20px]"><div class="text-[11px] font-semibold tracking-[.6px] text-[#7b889b]">OUTSTANDING</div><div class="text-[24px] font-semibold text-[#3b4859] mt-1">${fmt(state.invoices.reduce((s,i)=>s+calc(i).balance,0))}</div><div class="text-[12px] text-[#7b889b]"><button class="btn-ghost p-0" data-pgo="outstanding">View unpaid invoices →</button></div></div>
+    <div class="dash-card px-[24px] py-[20px]"><div class="text-[11px] font-semibold tracking-[.6px] text-[#7b889b]">OVERDUE</div><div class="text-[24px] font-semibold text-[#eb596e] mt-1">${fmt(state.invoices.filter(i=>statusOf(i)==="overdue").reduce((s,i)=>s+calc(i).balance,0))}</div><div class="text-[12px] text-[#7b889b]">${state.invoices.filter(i=>statusOf(i)==="overdue").length} invoices past due · <button class="btn-ghost p-0" data-pgo="overdue">View →</button></div></div>
   </div>
+  <div class="flex flex-wrap gap-3 mb-[14px] items-center"><select class="field w-auto" id="pay-month"><option value="">All months</option>${monthsAvail.map(m=>`<option value="${m}" ${payFilter.month===m?"selected":""}>${monthLabel(m)}</option>`).join("")}</select>
+  ${payFilter.month?`<span class="chip">${monthLabel(payFilter.month)}<button id="pay-clear">✕</button></span>`:""}</div>
   <div class="dash-card px-[8px] py-[4px] overflow-x-auto">${rows.length?`<table class="tbl"><thead><tr><th>Date</th><th>Invoice</th><th>Customer</th><th>Method</th><th>Reference</th><th class="num-r">Amount</th></tr></thead><tbody>
-  ${rows.map(r=>`<tr><td>${r.date}</td><td><span class="text-[#4c84e8] font-semibold">${esc(r.inv.number)}</span></td><td>${esc((custById(r.inv.customerId)||{}).name||"—")}</td><td>${esc(r.method)}</td><td>${esc(r.ref||"—")}</td><td class="num-r">${fmt(r.amount)}</td></tr>`).join("")}
+  ${rows.map(r=>`<tr><td>${r.date}</td><td><button class="btn-ghost p-0 font-semibold" data-open="${r.inv.id}">${esc(r.inv.number)}</button></td><td>${esc((custById(r.inv.customerId)||{}).name||"—")}</td><td>${esc(r.method)}</td><td>${esc(r.ref||"—")}</td><td class="num-r">${fmt(r.amount)}</td></tr>`).join("")}
   </tbody></table>`:`<div class="empty">No payments recorded yet.</div>`}</div>`;
+  $("#pay-month").onchange=e=>{ payFilter.month=e.target.value; renderPayments(); };
+  if($("#pay-clear")) $("#pay-clear").onclick=()=>{ payFilter.month=""; renderPayments(); };
+  $$("#view [data-pgo]").forEach(b=>b.onclick=()=>showInvoices({status:b.dataset.pgo}));
+  $$("#view [data-open]").forEach(b=>b.onclick=()=>openInvoice(b.dataset.open));
 }
 
 /* ---------- Reports ---------- */
@@ -561,7 +739,7 @@ function renderReports(){
     <div class="dash-card px-[24px] pt-[22px] pb-[18px]"><h2 class="text-[17px] font-medium text-[#3b4859] mb-[14px]">Customer mix</h2>
     ${Object.keys(byType).length?Object.entries(byType).map(([t,n])=>`<div class="flex justify-between py-[10px] border-b border-[#f0f3f8] text-[13px]"><span>${esc(t)}</span><strong>${n}</strong></div>`).join(""):`<div class="empty">No customers yet.</div>`}
     <h2 class="text-[17px] font-medium text-[#3b4859] mt-[22px] mb-[10px]">Overdue invoices (${overdueList.length})</h2>
-    ${overdueList.length? overdueList.map(i=>`<div class="flex justify-between py-[10px] border-b border-[#f0f3f8] text-[13px]"><span><strong>${esc(i.number)}</strong> · ${esc((custById(i.customerId)||{}).name||"")} · due ${i.due}</span><strong>${fmt(calc(i).balance)}</strong></div>`).join("") : `<div class="text-[#7b889b] text-[13px]">None — well done!</div>`}
+    ${overdueList.length? overdueList.map(i=>`<div class="flex justify-between py-[10px] border-b border-[#f0f3f8] text-[13px] click-row" data-rfu="${i.id}" title="Follow up"><span><strong>${esc(i.number)}</strong> · ${esc((custById(i.customerId)||{}).name||"")} · due ${i.due}</span><strong>${fmt(calc(i).balance)}</strong></div>`).join("") : `<div class="text-[#7b889b] text-[13px]">None — well done!</div>`}
     </div>
   </div>
   <div class="dash-card px-[24px] pt-[22px] pb-[22px] mt-[20px]"><h2 class="text-[17px] font-medium text-[#3b4859] mb-[14px]">Export reports</h2><div class="flex gap-2 flex-wrap">
@@ -573,6 +751,7 @@ function renderReports(){
   $("#r-cust").onclick=()=>downloadCSV("pgd-customers.csv",["Name","Type","Area","Phone","Email","Address"],state.customers.map(c=>[c.name,c.type,c.area,c.phone,c.email,c.address]));
   $("#r-pay").onclick=()=>{ const rows=[]; state.invoices.forEach(i=>(i.payments||[]).forEach(p=>rows.push([p.date,i.number,(custById(i.customerId)||{}).name||"",p.method,p.ref||"",p.amount]))); downloadCSV("pgd-payments.csv",["Date","Invoice","Customer","Method","Reference","Amount"],rows); };
   $("#r-json").onclick=exportJSON;
+  $$("#view [data-rfu]").forEach(b=>b.onclick=()=>openFollowUp(b.dataset.rfu));
 }
 
 /* ---------- Settings ---------- */

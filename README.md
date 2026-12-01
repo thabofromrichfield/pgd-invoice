@@ -32,3 +32,6 @@ or import the repo at vercel.com (framework preset: Other, output: root).
 
 ## Company details used (from pgdgas.co.za)
 PGD Gas Distributors · Houthamer Rd, Devland, Johannesburg South · 073 138 2268 · info@pgdgas.co.za / pgas200@yahoo.com · @pgd_gasdistributors
+
+## Tests
+`npm i jsdom && node tests/app.test.js` — end-to-end DOM tests (invoices, payments, status filters, bulk actions, follow-ups, chart drill-downs, import/export).

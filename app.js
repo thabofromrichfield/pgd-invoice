@@ -17,7 +17,7 @@ const DEFAULT_SETTINGS = {
   address:"Houthamer Rd, Devland, Johannesburg South, Gauteng, South Africa",
   phone:"073 138 2268", whatsapp:"27731382268", email:"info@pgdgas.co.za", email2:"pgas200@yahoo.com",
   instagram:"@pgd_gasdistributors", vatRate:15, vatNumber:"", bank:"", account:"", branch:"",
-  terms:"Payment due within 7 days. Cylinder exchange subject to compatibility and availability. Keep cylinders upright in a well-ventilated area, away from heat and ignition sources. Use approved appliances, regulators and connections.",
+  terms:"Payment due within 7 days. Cylinder exchange subject to compatibility and availability.",
   footer:"PGD Gas Distributors · Safe supply, clear communication and approved use. · pgdgas.co.za",
   nextSeq:1001
 };
@@ -589,12 +589,12 @@ function renderEditor(inv){
 }
 function itemRow(it,idx,prodOpts){
   return `<tr data-pid="${esc(it.productId||"")}">
-    <td><select class="field it-prod mb-1"><option value="">— Choose product —</option>${prodOpts}</select>
+    <td><select class="field it-prod mb-1"><option value="">— Choose product —</option>${it.productId?prodOpts.replace(`value="${it.productId}"`,`value="${it.productId}" selected`):prodOpts}</select>
     <input class="field it-name" value="${esc(it.name)}" placeholder="Description"></td>
     <td><input class="field it-qty" type="number" min="0" step="any" value="${it.qty}"></td>
     <td><input class="field it-price" type="number" min="0" step="0.01" value="${it.price}"></td>
     <td><input class="it-vat" type="checkbox" ${it.vat?"checked":""} style="width:auto"></td>
-    <td class="num-r it-line">${fmt((+it.qty||0)*(+it.price||0))}</td>
+    <td class="num-r it-line" style="white-space:nowrap">${fmt((+it.qty||0)*(+it.price||0))}</td>
     <td><button class="btn-ghost it-del" style="color:#eb596e" data-idx="${idx}" title="Remove line">✕</button></td></tr>`;
 }
 

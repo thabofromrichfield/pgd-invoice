@@ -11,37 +11,81 @@ const addDays = (iso,n) => { const d=new Date(iso+"T00:00:00"); d.setDate(d.getD
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
 const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
-/* ---------- Company defaults (from pgdgas.co.za) — no demo records ---------- */
+/* ---------- Company defaults (PGD invoice book + pgdgas.co.za) — all editable in Settings ---------- */
+const DEFAULT_BANKS=[
+  {bank:"First National Bank",type:"Cheque",account:"62667340104",branch:"250611"},
+  {bank:"Capitec",type:"Business Acc",account:"1053 2251 64",branch:"450105"}];
+/* PGD's standard product list — seeded once into Products, then fully editable/removable. Prices start at 0 (set your own). */
+const DEFAULT_PRODUCTS=["9kg LP Gas","12kg LP Gas","14kg LP Gas","19kg LP Gas","19kg Forklift LP Gas","48kg LP Gas SV","48kg LP Gas DV","Empty Cylinders"];
 const DEFAULT_SETTINGS = {
-  company:"PGD Gas Distributors", tagline:"Joburg South LPG Supply",
-  address:"Houthamer Rd, Devland, Johannesburg South, Gauteng, South Africa",
-  phone:"073 138 2268", whatsapp:"27731382268", email:"info@pgdgas.co.za", email2:"pgas200@yahoo.com",
-  instagram:"@pgd_gasdistributors", vatRate:15, vatNumber:"", bank:"", account:"", branch:"",
+  company:"PGD Gas Distributors", tagline:"Fast, Efficient & Reliable",
+  address:"30 Houthammers Road\nDevland, Ext 1, 2013",
+  contactName:"Edward", phone:"073 138 2268", phone2:"072 615 8799", whatsapp:"27731382268",
+  email:"pgas200@yahoo.com", email2:"info@pgdgas.co.za", website:"www.PGDgas.co.za",
+  instagram:"@pgd_gasdistributors", vatRate:15, vatNumber:"4590281913", regNumber:"2012/027971/07",
+  banks:DEFAULT_BANKS, paymentMethods:["EFT","COD"], invoicePrefix:"PGD-",
   terms:"Payment due within 7 days. Cylinder exchange subject to compatibility and availability.",
   footer:"PGD Gas Distributors · Safe supply, clear communication and approved use. · pgdgas.co.za",
   nextSeq:1001
 };
-function seed(){ return {settings:{...DEFAULT_SETTINGS}, customers:[], products:[], invoices:[]}; }
+/* Values that shipped as defaults before profile v2 — only these get upgraded (user edits are never overwritten). */
+const OLD_DEFAULTS={tagline:"Joburg South LPG Supply",address:"Houthamer Rd, Devland, Johannesburg South, Gauteng, South Africa",email:"info@pgdgas.co.za",email2:"pgas200@yahoo.com"};
+function seed(){ return {settings:{...DEFAULT_SETTINGS,profileVersion:2}, customers:[], products:[], invoices:[]}; }
 
 /* ---------- State ---------- */
 let state;
 try{ state = JSON.parse(localStorage.getItem(LS_KEY)) || seed(); }catch(e){ state = seed(); }
-state.settings = {...DEFAULT_SETTINGS, ...(state.settings||{})};
-state.customers = Array.isArray(state.customers) ? state.customers : [];
-state.products = Array.isArray(state.products) ? state.products : [];
-state.invoices = Array.isArray(state.invoices) ? state.invoices : [];
-/* Keep nextSeq above every existing PGD-#### number (after load or import). */
-function syncSeq(){ let max=1000; state.invoices.forEach(i=>{ const m=String(i.number||"").match(/(\d+)\s*$/); if(m) max=Math.max(max,+m[1]); });
-  state.settings.nextSeq=Math.max(+state.settings.nextSeq||1001, max+1, 1001); }
-state.invoices.forEach(i=>{ i.items=Array.isArray(i.items)?i.items:[]; i.payments=Array.isArray(i.payments)?i.payments:[]; i.payments.forEach(p=>{ p.amount=+p.amount||0; p.id=p.id||uid(); }); });
-syncSeq();
+/* Keep nextSeq above every existing invoice number (after load or import). */
+function syncSeq(){ let max=0; state.invoices.forEach(i=>{ const m=String(i.number||"").match(/(\d+)\s*$/); if(m) max=Math.max(max,+m[1]); });
+  state.settings.nextSeq=Math.max(+state.settings.nextSeq||1001, max+1); }
+/* Normalise any loaded/imported state: fill new settings, upgrade old defaults, freeze VAT per invoice, seed products once. */
+function normalizeState(){
+  const raw=state.settings||{};
+  const st={...DEFAULT_SETTINGS,...raw};
+  if((+raw.profileVersion||1)<2){
+    Object.entries(OLD_DEFAULTS).forEach(([k,v])=>{ if(raw[k]===v||!raw[k]) st[k]=DEFAULT_SETTINGS[k]; });
+    if(!raw.vatNumber) st.vatNumber=DEFAULT_SETTINGS.vatNumber;
+    st.profileVersion=2;
+  }
+  if(!Array.isArray(raw.banks)){
+    const banks=[]; if(raw.bank||raw.account) banks.push({bank:raw.bank||"",type:"",account:raw.account||"",branch:raw.branch||""});
+    DEFAULT_BANKS.forEach(b=>{ if(!banks.some(x=>String(x.account).replace(/\s/g,"")===b.account.replace(/\s/g,""))) banks.push(b); });
+    st.banks=banks;
+  }
+  st.banks=st.banks.map(b=>({bank:b.bank||"",type:b.type||"",account:b.account||"",branch:b.branch||""}));
+  st.paymentMethods=(Array.isArray(raw.paymentMethods)?raw.paymentMethods:DEFAULT_SETTINGS.paymentMethods).filter(Boolean).map(String);
+  delete st.bank; delete st.account; delete st.branch;
+  state.settings=st;
+  state.customers=Array.isArray(state.customers)?state.customers:[];
+  state.products=Array.isArray(state.products)?state.products:[];
+  state.invoices=Array.isArray(state.invoices)?state.invoices:[];
+  state.invoices.forEach(i=>{ i.items=Array.isArray(i.items)?i.items:[]; i.payments=Array.isArray(i.payments)?i.payments:[];
+    i.payments.forEach(p=>{ p.amount=+p.amount||0; p.id=p.id||uid(); });
+    if(i.vatRate===""||i.vatRate==null||isNaN(+i.vatRate)) i.vatRate=+st.vatRate;   // old invoices keep the rate they were issued at
+    i.payMethods=Array.isArray(i.payMethods)?i.payMethods:[]; i.payDetails=i.payDetails||""; });
+  if(!st.productsSeeded){
+    DEFAULT_PRODUCTS.forEach(n=>{ if(!state.products.some(p=>String(p.name).toLowerCase()===n.toLowerCase()))
+      state.products.push({id:uid(),name:n,sku:"",price:0,vat:true,cat:n==="Empty Cylinders"?"Cylinders":"LP Gas"}); });
+    st.productsSeeded=true;
+  }
+  syncSeq();
+}
+normalizeState();
 function save(){ localStorage.setItem(LS_KEY, JSON.stringify(state)); }
 const custById = id => state.customers.find(c=>c.id===id);
 const prodById = id => state.products.find(p=>p.id===id);
 
+/* ---------- Helpers ---------- */
+const vatOf=inv=>{ const v=inv&&inv.vatRate; return (v===""||v==null||isNaN(+v))?+state.settings.vatRate:+v; };
+const phones=s=>[s.phone,s.phone2].filter(Boolean).join(" / ");
+const contactLine=s=>phones(s)?`${s.contactName?s.contactName+": ":"Tel: "}${phones(s)}`:"";
+const bankText=s=>(s.banks||[]).filter(b=>b.bank||b.account).map(b=>`${b.bank}${b.type?` (${b.type})`:""} · Acc: ${b.account}${b.branch?` · Branch: ${b.branch}`:""}`).join("\n");
+const fmtDate=iso=>{ if(!iso) return ""; const [y,m,d]=String(iso).split("-"); return d?`${d}/${m}/${y}`:iso; };
+const pfx=()=>state.settings.invoicePrefix??"PGD-";
+
 /* ---------- Invoice math ---------- */
 function calc(inv){
-  const rate = state.settings.vatRate/100;
+  const rate = vatOf(inv)/100;
   let sub=0, vat=0;
   inv.items.forEach(it=>{ const line=(+it.qty||0)*(+it.price||0); sub+=line; if(it.vat) vat+=line*rate; });
   const disc = +inv.discount||0;
@@ -65,8 +109,8 @@ function normalizeStatus(inv){
   if(balance<=0.005) inv.status="paid";
   else if(inv.status==="paid") inv.status="sent";
 }
-function peekNumber(){ syncSeq(); return "PGD-" + state.settings.nextSeq; }
-function nextNumber(){ syncSeq(); return "PGD-" + (state.settings.nextSeq++); }
+function peekNumber(){ syncSeq(); return pfx() + state.settings.nextSeq; }
+function nextNumber(){ syncSeq(); return pfx() + (state.settings.nextSeq++); }
 /* Validate + write one invoice to state and storage. Returns false (with toast) if invalid. */
 function persistInvoice(inv){
   if(!inv.customerId || !custById(inv.customerId)){ toast("Select a customer — use + Customer to add one."); return false; }
@@ -77,7 +121,7 @@ function persistInvoice(inv){
   if(!inv.due) inv.due=inv.date;
   const clash=state.invoices.find(i=>i.id!==inv.id && i.number===inv.number);
   if(clash){ inv.number=nextNumber(); toast("Number already used — reassigned to "+inv.number); }
-  else if(inv.number==="PGD-"+state.settings.nextSeq) state.settings.nextSeq++;
+  else if(inv.number===pfx()+state.settings.nextSeq) state.settings.nextSeq++;
   syncSeq(); normalizeStatus(inv); if(inv.status==="paid") inv.nextFollowUp="";
   const ix=state.invoices.findIndex(i=>i.id===inv.id);
   const copy=JSON.parse(JSON.stringify(inv));
@@ -439,7 +483,7 @@ function setStatus(ids,status){
 /* ---------- Follow-ups (reminders for outstanding invoices) ---------- */
 const waNumber=ph=>{ let d=String(ph||"").replace(/\D/g,""); if(d.startsWith("0")) d="27"+d.slice(1); return d.length>=11?d:""; };
 function reminderText(inv){ const c=custById(inv.customerId)||{}; const t=calc(inv); const late=daysLate(inv); const s=state.settings;
-  return `Hi ${c.name||"there"},\n\nThis is a friendly reminder from ${s.company} that invoice ${inv.number} has an outstanding balance of ${fmt(t.balance)}${late?`, which was due on ${inv.due} (${late} day${late>1?"s":""} ago)`:`, due on ${inv.due}`}.\n\n${s.bank?`Bank: ${s.bank} · Acc: ${s.account}${s.branch?` · Branch: ${s.branch}`:""}\nReference: ${inv.number}\n\n`:""}If you have already paid, please send us the proof of payment. Thank you!\n${s.company} · ${s.phone} · ${s.email}`; }
+  return `Hi ${c.name||"there"},\n\nThis is a friendly reminder from ${s.company} that invoice ${inv.number} has an outstanding balance of ${fmt(t.balance)}${late?`, which was due on ${inv.due} (${late} day${late>1?"s":""} ago)`:`, due on ${inv.due}`}.\n\n${bankText(s)?`Banking details:\n${bankText(s)}\nReference: ${inv.number}\n\n`:""}If you have already paid, please send us the proof of payment. Thank you!\n${s.company} · ${phones(s)} · ${s.email}`; }
 function openFollowUp(idOrIds){
   const ids=Array.isArray(idOrIds)?idOrIds:[idOrIds];
   const invs=ids.map(id=>state.invoices.find(i=>i.id===id)).filter(i=>i&&calc(i).balance>0.005&&i.status!=="draft");
@@ -490,7 +534,7 @@ function openFollowUp(idOrIds){
 /* ---------- Invoice editor ---------- */
 function openInvoice(id){
   editingId=id||null;
-  const inv=id? JSON.parse(JSON.stringify(state.invoices.find(i=>i.id===id))) : {id:uid(),number:peekNumber(),customerId:state.customers[0]?.id||"",date:today(),due:addDays(today(),7),items:[{productId:"",name:"",qty:1,price:0,vat:true}],discount:0,status:"draft",notes:"",payments:[]};
+  const inv=id? JSON.parse(JSON.stringify(state.invoices.find(i=>i.id===id))) : {id:uid(),number:peekNumber(),customerId:state.customers[0]?.id||"",date:today(),due:addDays(today(),7),items:[{productId:"",name:"",qty:1,price:0,vat:true}],discount:0,vatRate:+state.settings.vatRate,payMethods:[],payDetails:"",status:"draft",notes:"",payments:[]};
   $("#modal-title").textContent=id? "Invoice "+inv.number : "New Invoice";
   $("#modal").classList.add("open"); $("#modal").classList.remove("hidden");
   renderEditor(inv);
@@ -502,6 +546,9 @@ $("#modal").addEventListener("click",e=>{ if(e.target.id==="modal") closeModal()
 function renderEditor(inv){
   const custOpts=state.customers.map(c=>`<option value="${c.id}" ${inv.customerId===c.id?"selected":""}>${esc(c.name)} (${esc(c.type)})</option>`).join("");
   const prodOpts=state.products.map(p=>`<option value="${p.id}">${esc(p.name)} — ${fmt(p.price)}</option>`).join("");
+  inv.payMethods=Array.isArray(inv.payMethods)?inv.payMethods:[];
+  const methods=[...new Set([...(state.settings.paymentMethods||[]),...inv.payMethods])];
+  const payOpts=[...new Set([...(state.settings.paymentMethods||[]),"Cash","Card","Other"])];
   $("#modal-body").innerHTML=`
   <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
     <div><label class="flabel">Invoice number</label><input class="field" id="e-number" value="${esc(inv.number)}"></div>
@@ -513,15 +560,22 @@ function renderEditor(inv){
     <div><label class="flabel">Due date</label><input type="date" class="field" id="e-due" value="${inv.due}"></div>
     <div><label class="flabel">Notes</label><input class="field" id="e-notes" value="${esc(inv.notes||"")}" placeholder="e.g. Cylinder exchange — 14kg"></div>
   </div>
+  <h3 class="text-[14px] font-semibold text-[#3b4859] mt-6 mb-2">Method of payment</h3>
+  <div class="flex flex-wrap gap-2 items-center">
+    ${methods.map(m=>`<label class="pm-chip"><input type="checkbox" class="pm-cb" value="${esc(m)}" ${inv.payMethods.includes(m)?"checked":""}><span>${esc(m)}</span></label>`).join("")}
+    <span class="flex gap-2 items-center"><input class="field" id="e-pm-new" placeholder="Add a method, e.g. SnapScan" style="width:210px"><button class="btn btn-outline btn-sm" id="e-pm-add">+ Add method</button></span>
+  </div>
+  <input class="field mt-2" id="e-paydetails" value="${esc(inv.payDetails||"")}" placeholder="Payment details (optional), e.g. EFT ref 11858 · cash on delivery">
   <h3 class="text-[14px] font-semibold text-[#3b4859] mt-6 mb-2">Line items</h3>
-  <div class="overflow-x-auto"><table class="tbl"><thead><tr><th style="width:38%">Item</th><th>Qty</th><th>Unit price</th><th>VAT</th><th class="num-r">Line total</th><th></th></tr></thead>
+  <div class="overflow-x-auto"><table class="tbl"><thead><tr><th style="width:38%">Description</th><th>Qty</th><th>Unit price</th><th>VAT</th><th class="num-r">Total</th><th></th></tr></thead>
   <tbody id="e-items">${inv.items.map((it,idx)=>itemRow(it,idx,prodOpts)).join("")}</tbody></table></div>
   <button class="btn btn-outline btn-sm mt-3" id="e-add">+ Add item</button>
+  ${state.products.length?`<div class="flex flex-wrap gap-2 items-center mt-3"><span class="text-[11px] font-semibold text-[#7b889b] uppercase tracking-[.5px] mr-1">Quick add</span>${state.products.map(p=>`<button class="qa-chip" data-qa="${p.id}" title="${p.price?fmt(p.price):"No price set yet"}">+ ${esc(p.name)}</button>`).join("")}</div>`:""}
   <div class="ml-auto w-[300px] max-w-full mt-4">
-    <div class="flex justify-between py-1 text-[13.5px]"><span>Subtotal</span><span id="t-sub"></span></div>
-    <div class="flex justify-between py-1 text-[13.5px]"><span>VAT (${state.settings.vatRate}%)</span><span id="t-vat"></span></div>
+    <div class="flex justify-between py-1 text-[13.5px]"><span>Sub-total <span class="text-[#99a7ba]">(excl. VAT)</span></span><span id="t-sub"></span></div>
+    <div class="flex justify-between py-1 text-[13.5px] items-center"><span class="flex items-center gap-1">VAT @ <input id="e-vatrate" class="field" style="width:66px;height:30px;text-align:right;padding:0 8px" type="number" min="0" step="0.1" value="${vatOf(inv)}"> %</span><span id="t-vat"></span></div>
     <div class="flex justify-between py-1 text-[13.5px] items-center"><span>Discount</span><input id="e-discount" class="field" style="width:110px;text-align:right" type="number" min="0" step="0.01" value="${inv.discount||0}"></div>
-    <div class="flex justify-between py-2 text-[17px] font-bold text-[#3b4859] border-t-2 border-[#4374e0] mt-1"><span>Total</span><span id="t-total"></span></div>
+    <div class="flex justify-between py-2 text-[17px] font-bold text-[#3b4859] border-t-2 border-[#4374e0] mt-1"><span>Total <span class="text-[12px] font-medium text-[#99a7ba]">(incl. VAT)</span></span><span id="t-total"></span></div>
     <div class="flex justify-between py-1 text-[13.5px]"><span>Paid</span><span id="t-paid"></span></div>
     <div class="flex justify-between py-1 text-[13.5px]"><span>Balance due</span><strong id="t-bal"></strong></div>
   </div>
@@ -530,7 +584,7 @@ function renderEditor(inv){
   <div class="flex gap-2 flex-wrap mt-2">
     <input type="date" class="field w-auto" id="e-pay-date" value="${today()}">
     <input type="number" class="field" id="e-pay-amt" placeholder="Amount" style="width:140px" min="0" step="0.01">
-    <select class="field" id="e-pay-method" style="width:130px"><option>EFT</option><option>Cash</option><option>Card</option><option>SnapScan</option><option>Other</option></select>
+    <select class="field" id="e-pay-method" style="width:130px">${payOpts.map(m=>`<option ${inv.payMethods[0]===m?"selected":""}>${esc(m)}</option>`).join("")}</select>
     <input class="field" id="e-pay-ref" placeholder="Reference (optional)" style="width:190px">
     <button class="btn btn-blue btn-sm" id="e-pay-add">Record payment</button>
     <button class="btn btn-outline btn-sm" id="e-pay-full">Pay full balance</button>
@@ -543,13 +597,26 @@ function renderEditor(inv){
   const collect=()=>{ inv.number=$("#e-number").value.trim()||inv.number; inv.status=$("#e-status").value;
     inv.customerId=$("#e-customer").value; inv.date=$("#e-date").value; inv.due=$("#e-due").value; inv.notes=$("#e-notes").value;
     inv.discount=+($("#e-discount")?.value||0);
+    const vr=parseFloat($("#e-vatrate").value); inv.vatRate=isNaN(vr)||vr<0?+state.settings.vatRate:vr;
+    inv.payMethods=$$("#modal-body .pm-cb").filter(c=>c.checked).map(c=>c.value); inv.payDetails=$("#e-paydetails").value.trim();
     inv.items=$$("#e-items tr").map(tr=>({productId:tr.dataset.pid||"",name:tr.querySelector(".it-name").value,qty:+tr.querySelector(".it-qty").value||0,price:+tr.querySelector(".it-price").value||0,vat:tr.querySelector(".it-vat").checked})); };
   const refresh=()=>{ collect(); const t=calc(inv);
     $("#t-sub").textContent=fmt(t.sub); $("#t-vat").textContent=fmt(t.vat);
     $("#t-total").textContent=fmt(t.total); $("#t-paid").textContent=fmt(t.paid); $("#t-bal").textContent=fmt(t.balance);
     $$("#e-items tr").forEach(tr=>{ tr.querySelector(".it-line").textContent=fmt((+tr.querySelector(".it-qty").value||0)*(+tr.querySelector(".it-price").value||0)); }); };
   /* Single handler assignment — never stacks, discount input never re-created (focus safe). */
-  $("#modal-body").oninput=e=>{ if(e.target.closest("#e-items")||e.target.id==="e-discount") refresh(); };
+  $("#modal-body").oninput=e=>{ if(e.target.closest("#e-items")||e.target.id==="e-discount"||e.target.id==="e-vatrate") refresh(); };
+  $("#e-pm-add").onclick=()=>{ const name=$("#e-pm-new").value.trim(); if(!name) return toast("Type a payment method first.");
+    collect(); const st=state.settings; let canon=st.paymentMethods.find(m=>m.toLowerCase()===name.toLowerCase());
+    if(!canon){ canon=name; st.paymentMethods.push(name); save(); }
+    if(!inv.payMethods.includes(canon)) inv.payMethods.push(canon); renderEditor(inv); toast(`Payment method "${canon}" added.`); };
+  $("#e-pm-new").onkeydown=e=>{ if(e.key==="Enter"){ e.preventDefault(); $("#e-pm-add").click(); } };
+  $$("#modal-body [data-qa]").forEach(b=>b.onclick=()=>{ collect(); const p=prodById(b.dataset.qa); if(!p) return;
+    const ex=inv.items.find(i=>i.productId===p.id);
+    if(ex) ex.qty=(+ex.qty||0)+1;
+    else { const line={productId:p.id,name:p.name,qty:1,price:p.price,vat:p.vat}; const blank=inv.items.findIndex(i=>!String(i.name).trim()&&!(+i.price));
+      if(blank>=0) inv.items[blank]=line; else inv.items.push(line); }
+    renderEditor(inv); });
   $("#e-add").onclick=()=>{ collect(); inv.items.push({productId:"",name:"",qty:1,price:0,vat:true}); renderEditor(inv); };
   $("#e-add-cust").onclick=()=>{ collect(); const title=$("#modal-title").textContent;
     editCustomer(null,newId=>{ inv.customerId=newId; $("#modal-title").textContent=title; renderEditor(inv); },()=>{ $("#modal-title").textContent=title; renderEditor(inv); }); };
@@ -581,9 +648,9 @@ function renderEditor(inv){
     if(!persistInvoice(inv)) return renderEditor(inv);
     closeModal(); render(); toast("Invoice "+inv.number+" saved."); };
   $("#e-pdf").onclick=()=>{ collect(); if(!persistInvoice(inv)) return; editingId=inv.id; render(); printInvoice(inv.id); };
-  $("#e-wa").onclick=()=>{ collect(); const c=custById(inv.customerId); const t=calc(inv);
+  $("#e-wa").onclick=()=>{ collect(); const c=custById(inv.customerId); const t=calc(inv); const st=state.settings;
     const lines=inv.items.map(i=>`• ${i.name} x${i.qty} — ${fmt(i.qty*i.price)}`).join("\n");
-    const msg=`Hi ${c?c.name:"there"},\n\nInvoice ${inv.number} from PGD Gas Distributors\n${lines}\n\nTotal: ${fmt(t.total)}\nPaid: ${fmt(t.paid)}\nBalance due: ${fmt(t.balance)}\nDue date: ${inv.due}\n\nThank you for your business!\nPGD Gas Distributors · 073 138 2268 · info@pgdgas.co.za`;
+    const msg=`Hi ${c?c.name:"there"},\n\nInvoice ${inv.number} from ${st.company}\n${lines}\n\nTotal: ${fmt(t.total)}\nPaid: ${fmt(t.paid)}\nBalance due: ${fmt(t.balance)}\nDue date: ${inv.due}${bankText(st)?`\n\nBanking details:\n${bankText(st)}`:""}\n\nThank you for your business!\n${st.company} · ${phones(st)} · ${st.email}`;
     window.open(`https://wa.me/${waNumber(c&&c.phone)}?text=${encodeURIComponent(msg)}`,"_blank"); };
   refresh();
 }
@@ -599,32 +666,65 @@ function itemRow(it,idx,prodOpts){
 }
 
 /* ---------- Print / PDF invoice ---------- */
+/* Branded invoice layout (PGD invoice-book structure). Used for print/PDF and on-screen preview. */
+function invoiceHTML(inv,custOverride){
+  const c=custOverride||custById(inv.customerId)||{}; const t=calc(inv); const st=statusOf(inv); const s=state.settings;
+  const picked=Array.isArray(inv.payMethods)?inv.payMethods:[];
+  const methods=[...new Set([...(s.paymentMethods||[]),...picked])];
+  const banks=(s.banks||[]).filter(b=>b.bank||b.account);
+  const emails=[s.email,s.email2].filter(Boolean);
+  const reg=[s.vatNumber?`VAT No. ${esc(s.vatNumber)}`:"",s.regNumber?`CK: ${esc(s.regNumber)}`:""].filter(Boolean).join('<span class="sep">|</span>');
+  const kv=(k,v)=>`<div class="kv"><span>${k}</span><b>${v||"&nbsp;"}</b></div>`;
+  return `<div class="inv">
+    <div class="inv-top">
+      <div class="inv-brand"><img src="logo.png?v=3" alt="${esc(s.company)}">${s.tagline?`<div class="inv-tag">${esc(s.tagline)}</div>`:""}</div>
+      <div class="inv-co"><div class="inv-co-name">${esc(s.company)}</div>${esc(s.address).replace(/\n/g,"<br>")}
+        ${contactLine(s)?`<br>${esc(contactLine(s))}`:""}${emails.length?`<br>Email: ${emails.map(esc).join(" · ")}`:""}${s.website?`<br>Website: ${esc(s.website)}`:""}</div>
+      <div class="inv-no"><div class="inv-title">INVOICE</div><div class="inv-n"><span>N°</span> ${esc(inv.number)}</div>
+        ${st==="paid"?'<span class="paid-stamp">PAID</span>':""}</div>
+    </div>
+    ${reg?`<div class="inv-reg">${reg}</div>`:""}
+    <div class="inv-boxes">
+      <div class="inv-box"><h4>Customer details</h4>
+        ${kv("Date:",fmtDate(inv.date))}${kv("Name:",esc(c.name||""))}${kv("Tel:",esc(c.phone||""))}${kv("Address:",esc([c.address,c.area].filter(Boolean).join(", ")))}
+        ${c.email?kv("Email:",esc(c.email)):""}${c.vatNo?kv("VAT No:",esc(c.vatNo)):""}</div>
+      <div class="inv-box"><h4>Method of payment</h4>
+        <div class="pm">${methods.map(m=>{ const on=picked.includes(m); return `<span class="pm-i"><i class="cb${on?" on":""}">${on?"&#10003;":""}</i>${esc(m)}</span>`; }).join("")}</div>
+        <div class="pm-d"><span>Details:</span> ${esc(inv.payDetails||"")}</div>
+        <div class="inv-dates">Issued: <b>${fmtDate(inv.date)}</b> &nbsp;·&nbsp; Due: <b>${fmtDate(inv.due)}</b> &nbsp;·&nbsp; Status: <b>${st.toUpperCase()}</b></div></div>
+    </div>
+    <table><thead><tr><th class="c-qty">QTY</th><th>DESCRIPTION</th><th class="num-r">UNIT PRICE</th><th class="num-r">TOTAL</th></tr></thead><tbody>
+    ${inv.items.map(it=>`<tr><td class="c-qty">${esc(it.qty)}</td><td>${esc(it.name)}${it.vat?` <span class="vat-tag">(VAT)</span>`:""}</td><td class="num-r">${fmt(it.price)}</td><td class="num-r">${fmt((+it.qty||0)*(+it.price||0))}</td></tr>`).join("")}
+    </tbody></table>
+    <div class="inv-bottom">
+      <div>${banks.length?`<h4>Banking details</h4><div class="bank-grid">${banks.map(b=>`<div class="bank"><b>${esc(b.bank)}</b>${b.type?`<div><span>Type:</span> ${esc(b.type)}</div>`:""}<div><span>Acc No:</span> ${esc(b.account)}</div>${b.branch?`<div><span>Branch code:</span> ${esc(b.branch)}</div>`:""}</div>`).join("")}</div>`:""}</div>
+      <div class="tot"><div class="row"><span>SUB-TOTAL</span><span>${fmt(t.sub)}</span></div>
+        <div class="row"><span>VAT @ ${vatOf(inv)}%</span><span>${fmt(t.vat)}</span></div>
+        ${t.disc?`<div class="row"><span>DISCOUNT</span><span>-${fmt(t.disc)}</span></div>`:""}
+        <div class="row grand"><span>TOTAL</span><span>${fmt(t.total)}</span></div>
+        <div class="row"><span>Paid</span><span>${fmt(t.paid)}</span></div>
+        <div class="row"><span><strong>Balance due</strong></span><strong>${fmt(t.balance)}</strong></div></div>
+    </div>
+    ${inv.notes?`<p class="inv-notes"><strong>Notes:</strong> ${esc(inv.notes)}</p>`:""}
+    <div class="inv-sign"><div><span>Received in good order by:</span><i></i></div><div><span>Signature:</span><i></i></div><div><span>Date:</span><i></i></div></div>
+    <div class="inv-foot"><strong>Terms:</strong> ${esc(s.terms)}<br><strong>Safety:</strong> Keep cylinders upright in a well-ventilated area, away from heat and ignition sources. Use approved appliances, regulators and connections, and follow manufacturer instructions.<br>${esc(s.footer)}${s.instagram?` · ${esc(s.instagram)}`:""}</div>
+  </div>`;
+}
 function printInvoice(id){
   const inv=state.invoices.find(i=>i.id===id); if(!inv) return;
-  const c=custById(inv.customerId)||{}; const t=calc(inv); const st=statusOf(inv); const s=state.settings;
-  $("#print-area").innerHTML=`<div class="inv">
-    <div class="inv-head"><img src="logo.png?v=3" alt="PGD Gas Distributors">
-      <div><div class="inv-title">INVOICE</div><div style="text-align:right;font-size:15px;font-weight:700">${esc(inv.number)}</div>
-      ${st==="paid"?'<div style="text-align:right;margin-top:6px"><span class="paid-stamp">PAID</span></div>':""}</div></div>
-    <div class="inv-meta">
-      <div><h4>From</h4><strong>${esc(s.company)}</strong><br>${esc(s.tagline)}<br>${esc(s.address)}<br>Tel: ${esc(s.phone)} · ${esc(s.email)}${s.vatNumber?`<br>VAT No: ${esc(s.vatNumber)}`:""}</div>
-      <div><h4>Billed to</h4><strong>${esc(c.name||"")}</strong><br>${esc(c.address||"")}<br>${esc(c.area||"")}<br>${esc(c.phone||"")}${c.email?`<br>${esc(c.email)}`:""}</div>
-      <div><h4>Details</h4>Issued: ${inv.date}<br>Due: ${inv.due}<br>Status: <strong>${st.toUpperCase()}</strong></div>
-    </div>
-    <table><thead><tr><th>#</th><th>Description</th><th class="num-r">Qty</th><th class="num-r">Unit price</th><th class="num-r">Amount</th></tr></thead><tbody>
-    ${inv.items.map((it,i)=>`<tr><td>${i+1}</td><td>${esc(it.name)}${it.vat?` <span style="color:#5b6b82;font-size:10px">(VAT)</span>`:""}</td><td class="num-r">${it.qty}</td><td class="num-r">${fmt(it.price)}</td><td class="num-r">${fmt((+it.qty||0)*(+it.price||0))}</td></tr>`).join("")}
-    </tbody></table>
-    <div class="tot"><div class="row"><span>Subtotal</span><span>${fmt(t.sub)}</span></div>
-    <div class="row"><span>VAT (${s.vatRate}%)</span><span>${fmt(t.vat)}</span></div>
-    ${t.disc?`<div class="row"><span>Discount</span><span>-${fmt(t.disc)}</span></div>`:""}
-    <div class="row grand"><span>Total due</span><span>${fmt(t.total)}</span></div>
-    <div class="row"><span>Paid</span><span>${fmt(t.paid)}</span></div>
-    <div class="row"><span><strong>Balance</strong></span><strong>${fmt(t.balance)}</strong></div></div>
-    ${inv.notes?`<p style="font-size:12.5px"><strong>Notes:</strong> ${esc(inv.notes)}</p>`:""}
-    ${s.bank?`<p style="font-size:12.5px"><strong>Bank:</strong> ${esc(s.bank)} · Acc: ${esc(s.account)}${s.branch?` · Branch: ${esc(s.branch)}`:""}</p>`:""}
-    <div class="inv-foot"><strong>Terms:</strong> ${esc(s.terms)}<br><strong>Safety:</strong> Keep cylinders upright in a well-ventilated area, away from heat and ignition sources. Use approved appliances, regulators and connections, and follow manufacturer instructions.<br>${esc(s.footer)} · ${esc(s.instagram)}</div>
-  </div>`;
+  $("#print-area").innerHTML=invoiceHTML(inv);
   setTimeout(()=>window.print(),60);
+}
+/* On-screen preview — latest invoice, or a blank sample so the layout can be checked before any invoice exists. */
+function previewInvoice(){
+  const latest=[...state.invoices].sort((a,b)=>b.date.localeCompare(a.date)||b.number.localeCompare(a.number))[0];
+  const s=state.settings;
+  const inv=latest||{id:"sample",number:peekNumber(),date:today(),due:addDays(today(),7),discount:0,vatRate:+s.vatRate,status:"draft",notes:"",payments:[],
+    payMethods:s.paymentMethods.slice(0,1),payDetails:"",items:(state.products.length?state.products.slice(0,2):[{name:"9kg LP Gas",price:0,vat:true}]).map(p=>({name:p.name,qty:1,price:p.price,vat:p.vat}))};
+  $("#modal-title").textContent=latest?`Invoice preview · ${inv.number}`:"Invoice preview (sample)"; $("#modal").classList.add("open"); $("#modal").classList.remove("hidden");
+  $("#modal-body").innerHTML=`<div class="inv-preview">${invoiceHTML(inv,latest?null:{name:"Customer name",phone:"Customer phone",address:"Customer address"})}</div>
+    <div class="flex justify-end gap-2 mt-4"><button class="btn btn-outline" id="pv-close">Close</button>${latest?`<button class="btn btn-red" id="pv-print">Print / PDF</button>`:""}</div>`;
+  $("#pv-close").onclick=closeModal; if(latest) $("#pv-print").onclick=()=>printInvoice(latest.id);
 }
 
 /* ---------- Customers ---------- */
@@ -648,10 +748,10 @@ function renderCustomers(){
       if(confirm("Delete this customer?")){ state.customers=state.customers.filter(c=>c.id!==b.dataset.del); save(); draw($("#c-q").value); toast("Customer deleted."); }}); };
   $("#c-q").oninput=e=>draw(e.target.value); draw("");
   $("#c-new").onclick=()=>editCustomer();
-  $("#c-csv").onclick=()=>downloadCSV("pgd-customers.csv",["Name","Type","Area","Phone","Email","Address"],state.customers.map(c=>[c.name,c.type,c.area,c.phone,c.email,c.address]));
+  $("#c-csv").onclick=()=>downloadCSV("pgd-customers.csv",["Name","Type","Area","Phone","Email","Address","VAT No"],state.customers.map(c=>[c.name,c.type,c.area,c.phone,c.email,c.address,c.vatNo||""]));
 }
 function editCustomer(id,onSaved,onCancel){
-  const c=id? {...state.customers.find(x=>x.id===id)} : {id:uid(),name:"",type:"Home",phone:"",email:"",area:"",address:""};
+  const c=id? {...state.customers.find(x=>x.id===id)} : {id:uid(),name:"",type:"Home",phone:"",email:"",area:"",address:"",vatNo:""};
   $("#modal-title").textContent=id?"Edit Customer":"New Customer"; $("#modal").classList.add("open"); $("#modal").classList.remove("hidden");
   $("#modal-body").innerHTML=`<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
     <div class="sm:col-span-2"><label class="flabel">Name / Business</label><input class="field" id="cu-name" value="${esc(c.name)}"></div>
@@ -659,11 +759,12 @@ function editCustomer(id,onSaved,onCancel){
     <div><label class="flabel">Area / Suburb</label><input class="field" id="cu-area" value="${esc(c.area)}" placeholder="e.g. Devland"></div>
     <div><label class="flabel">Phone</label><input class="field" id="cu-phone" value="${esc(c.phone)}"></div>
     <div><label class="flabel">Email</label><input class="field" id="cu-email" value="${esc(c.email)}"></div>
-    <div class="sm:col-span-2"><label class="flabel">Address</label><input class="field" id="cu-address" value="${esc(c.address)}"></div></div>
+    <div><label class="flabel">Address</label><input class="field" id="cu-address" value="${esc(c.address)}"></div>
+    <div><label class="flabel">Customer VAT No. (optional)</label><input class="field" id="cu-vatno" value="${esc(c.vatNo||"")}"></div></div>
   <div class="flex justify-end gap-2 mt-6">${onCancel?'<button class="btn btn-outline" id="cu-cancel">Back to invoice</button>':""}<button class="btn btn-red" id="cu-save">Save customer</button></div>`;
   if(onCancel) $("#cu-cancel").onclick=onCancel;
   $("#cu-save").onclick=()=>{ c.name=$("#cu-name").value.trim(); if(!c.name) return toast("Enter a name.");
-    c.type=$("#cu-type").value; c.area=$("#cu-area").value; c.phone=$("#cu-phone").value; c.email=$("#cu-email").value; c.address=$("#cu-address").value;
+    c.type=$("#cu-type").value; c.area=$("#cu-area").value; c.phone=$("#cu-phone").value; c.email=$("#cu-email").value; c.address=$("#cu-address").value; c.vatNo=$("#cu-vatno").value.trim();
     const ix=state.customers.findIndex(x=>x.id===c.id); if(ix>=0) state.customers[ix]=c; else state.customers.push(c);
     save(); if(onSaved){ onSaved(c.id); toast("Customer added."); } else { closeModal(); render(); toast("Customer saved."); } };
 }
@@ -672,12 +773,15 @@ function editCustomer(id,onSaved,onCancel){
 function renderProducts(){
   $("#view").innerHTML=`<div class="flex flex-wrap gap-3 mb-[18px] items-center">
     <button class="btn btn-red" id="p-new">+ Add Product / Service</button>
-    <button class="btn btn-outline" id="p-csv">Export CSV</button></div>
+    <button class="btn btn-outline" id="p-csv">Export CSV</button>
+    <button class="btn btn-outline" id="p-std" title="Re-adds any of the standard PGD products you removed">Restore standard PGD products</button></div>
   <div class="dash-card px-[8px] py-[4px] overflow-x-auto">${state.products.length?`<table class="tbl"><thead><tr><th>Item</th><th>SKU</th><th>Category</th><th class="num-r">Price</th><th>VAT</th><th></th></tr></thead><tbody>
   ${state.products.map(p=>`<tr><td><span class="text-[#4c84e8] font-semibold">${esc(p.name)}</span></td><td>${esc(p.sku)}</td><td>${esc(p.cat)}</td><td class="num-r">${fmt(p.price)}</td><td>${p.vat?"Yes":"No"}</td>
   <td style="white-space:nowrap"><button class="btn-ghost" data-edit="${p.id}">Edit</button><button class="btn-ghost" style="color:#eb596e" data-del="${p.id}">Delete</button></td></tr>`).join("")}
-  </tbody></table>`:`<div class="empty">No products yet. <button class="btn-ghost" onclick="editProduct()">Add your first product →</button></div>`}</div>`;
+  </tbody></table>`:`<div class="empty">No products yet. <button class="btn-ghost" onclick="editProduct()">Add your first product →</button> or use “Restore standard PGD products”.</div>`}</div>`;
   $("#p-new").onclick=()=>editProduct();
+  $("#p-std").onclick=()=>{ let n=0; DEFAULT_PRODUCTS.forEach(nm=>{ if(!state.products.some(p=>String(p.name).toLowerCase()===nm.toLowerCase())){ state.products.push({id:uid(),name:nm,sku:"",price:0,vat:true,cat:nm==="Empty Cylinders"?"Cylinders":"LP Gas"}); n++; }});
+    save(); render(); toast(n?`${n} standard product(s) added — set their prices.`:"All standard products are already in your list."); };
   $("#p-csv").onclick=()=>downloadCSV("pgd-products.csv",["Name","SKU","Category","Price","VAT"],state.products.map(p=>[p.name,p.sku,p.cat,p.price,p.vat?"Yes":"No"]));
   $$("[data-edit]").forEach(b=>b.onclick=()=>editProduct(b.dataset.edit));
   $$("[data-del]").forEach(b=>b.onclick=()=>{ if(confirm("Delete this product?")){ state.products=state.products.filter(p=>p.id!==b.dataset.del); save(); render(); }});
@@ -686,7 +790,7 @@ function editProduct(id){
   const p=id? {...state.products.find(x=>x.id===id)} : {id:uid(),name:"",sku:"",price:0,vat:true,cat:"Cylinders"};
   $("#modal-title").textContent=id?"Edit Product":"New Product / Service"; $("#modal").classList.add("open"); $("#modal").classList.remove("hidden");
   $("#modal-body").innerHTML=`<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-    <div class="sm:col-span-2"><label class="flabel">Name</label><input class="field" id="pr-name" value="${esc(p.name)}" placeholder="e.g. LPG Cylinder 14kg — Filled"></div>
+    <div class="sm:col-span-2"><label class="flabel">Name</label><input class="field" id="pr-name" value="${esc(p.name)}" placeholder="e.g. 14kg LP Gas"></div>
     <div><label class="flabel">SKU</label><input class="field" id="pr-sku" value="${esc(p.sku)}"></div>
     <div><label class="flabel">Category</label><input class="field" id="pr-cat" value="${esc(p.cat)}"></div>
     <div><label class="flabel">Price (R)</label><input class="field" id="pr-price" type="number" min="0" step="0.01" value="${p.price}"></div>
@@ -748,7 +852,7 @@ function renderReports(){
     <button class="btn btn-outline" id="r-pay">Payments CSV</button>
     <button class="btn btn-blue" id="r-json">Full backup (JSON)</button></div></div>`;
   $("#r-inv").onclick=()=>exportInvoicesCSV(state.invoices);
-  $("#r-cust").onclick=()=>downloadCSV("pgd-customers.csv",["Name","Type","Area","Phone","Email","Address"],state.customers.map(c=>[c.name,c.type,c.area,c.phone,c.email,c.address]));
+  $("#r-cust").onclick=()=>downloadCSV("pgd-customers.csv",["Name","Type","Area","Phone","Email","Address","VAT No"],state.customers.map(c=>[c.name,c.type,c.area,c.phone,c.email,c.address,c.vatNo||""]));
   $("#r-pay").onclick=()=>{ const rows=[]; state.invoices.forEach(i=>(i.payments||[]).forEach(p=>rows.push([p.date,i.number,(custById(i.customerId)||{}).name||"",p.method,p.ref||"",p.amount]))); downloadCSV("pgd-payments.csv",["Date","Invoice","Customer","Method","Reference","Amount"],rows); };
   $("#r-json").onclick=exportJSON;
   $$("#view [data-rfu]").forEach(b=>b.onclick=()=>openFollowUp(b.dataset.rfu));
@@ -759,22 +863,41 @@ function renderSettings(){
   const s=state.settings;
   $("#view").innerHTML=`
   <div class="grid grid-cols-1 lg:grid-cols-2 gap-[20px]">
-    <div class="dash-card px-[24px] pt-[22px] pb-[22px]"><h2 class="text-[17px] font-medium text-[#3b4859] mb-[16px]">Company profile (shown on invoices)</h2>
+    <div class="dash-card px-[24px] pt-[22px] pb-[22px]"><div class="flex items-center justify-between gap-3 mb-[16px]"><h2 class="text-[17px] font-medium text-[#3b4859]">Company profile (shown on invoices)</h2><button class="btn btn-outline btn-sm" id="s-preview">Preview invoice</button></div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div><label class="flabel">Company name</label><input class="field" id="s-company" value="${esc(s.company)}"></div>
         <div><label class="flabel">Tagline</label><input class="field" id="s-tagline" value="${esc(s.tagline)}"></div>
-        <div class="sm:col-span-2"><label class="flabel">Address</label><input class="field" id="s-address" value="${esc(s.address)}"></div>
+        <div class="sm:col-span-2"><label class="flabel">Address <span class="font-normal normal-case">(each line prints on its own line)</span></label><textarea class="field" id="s-address" rows="2">${esc(s.address)}</textarea></div>
+        <div><label class="flabel">Contact person</label><input class="field" id="s-contact" value="${esc(s.contactName)}"></div>
+        <div><label class="flabel">WhatsApp number (intl, digits only)</label><input class="field" id="s-wa" value="${esc(s.whatsapp)}"></div>
         <div><label class="flabel">Phone</label><input class="field" id="s-phone" value="${esc(s.phone)}"></div>
+        <div><label class="flabel">Second phone</label><input class="field" id="s-phone2" value="${esc(s.phone2)}"></div>
         <div><label class="flabel">Email</label><input class="field" id="s-email" value="${esc(s.email)}"></div>
         <div><label class="flabel">Secondary email</label><input class="field" id="s-email2" value="${esc(s.email2)}"></div>
+        <div><label class="flabel">Website</label><input class="field" id="s-web" value="${esc(s.website)}"></div>
         <div><label class="flabel">Instagram</label><input class="field" id="s-ig" value="${esc(s.instagram)}"></div>
-        <div><label class="flabel">VAT rate (%)</label><input class="field" id="s-vat" type="number" step="0.1" value="${s.vatRate}"></div>
         <div><label class="flabel">VAT number</label><input class="field" id="s-vatno" value="${esc(s.vatNumber)}"></div>
-        <div><label class="flabel">Bank</label><input class="field" id="s-bank" value="${esc(s.bank)}"></div>
-        <div><label class="flabel">Account number</label><input class="field" id="s-acc" value="${esc(s.account)}"></div>
-        <div><label class="flabel">Branch code</label><input class="field" id="s-branch" value="${esc(s.branch)}"></div>
-        <div class="sm:col-span-2"><label class="flabel">Terms &amp; conditions</label><textarea class="field" id="s-terms" rows="3">${esc(s.terms)}</textarea></div>
-        <div class="sm:col-span-2"><label class="flabel">Invoice footer</label><input class="field" id="s-footer" value="${esc(s.footer)}"></div>
+        <div><label class="flabel">Company reg. (CK) number</label><input class="field" id="s-reg" value="${esc(s.regNumber)}"></div>
+        <div><label class="flabel">Default VAT rate (%)</label><input class="field" id="s-vat" type="number" min="0" step="0.1" value="${s.vatRate}"></div>
+        <div><label class="flabel">Invoice number prefix</label><input class="field" id="s-prefix" value="${esc(s.invoicePrefix)}" placeholder="e.g. PGD-"></div>
+        <div><label class="flabel">Next invoice number</label><input class="field" id="s-seq" type="number" min="1" step="1" value="${s.nextSeq}"></div>
+      </div>
+      <h3 class="text-[14px] font-semibold text-[#3b4859] mt-6 mb-2">Banking details</h3>
+      <div id="s-banks" class="flex flex-col gap-2">${s.banks.map((b,i)=>`<div class="bank-row" data-bi="${i}">
+        <div class="bank-row-h"><b>Account ${i+1}</b><button class="btn-ghost" style="color:#eb596e" data-bdel="${i}" title="Remove this account">Remove</button></div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div><label class="flabel">Bank</label><input class="field" data-bk="bank" value="${esc(b.bank)}" placeholder="e.g. First National Bank"></div>
+        <div><label class="flabel">Account type</label><input class="field" data-bk="type" value="${esc(b.type)}" placeholder="e.g. Cheque"></div>
+        <div><label class="flabel">Account number</label><input class="field" data-bk="account" value="${esc(b.account)}"></div>
+        <div><label class="flabel">Branch code</label><input class="field" data-bk="branch" value="${esc(b.branch)}"></div></div>
+        </div>`).join("")||'<p class="text-[#99a7ba] text-[13px]">No bank accounts — the banking box is hidden on invoices.</p>'}</div>
+      <button class="btn btn-outline btn-sm mt-2" id="s-bank-add">+ Add bank account</button>
+      <h3 class="text-[14px] font-semibold text-[#3b4859] mt-6 mb-2">Payment methods <span class="font-normal text-[#7b889b] text-[12px]">(tick boxes on the invoice)</span></h3>
+      <div class="flex flex-wrap gap-2 items-center" id="s-pms">${s.paymentMethods.map((m,i)=>`<span class="pm-chip">${esc(m)}<button class="pm-x" data-pmdel="${i}" title="Remove">×</button></span>`).join("")}
+        <input class="field" id="s-pm-new" placeholder="New method" style="width:160px"><button class="btn btn-outline btn-sm" id="s-pm-add">+ Add</button></div>
+      <div class="grid grid-cols-1 gap-4 mt-6">
+        <div><label class="flabel">Terms &amp; conditions</label><textarea class="field" id="s-terms" rows="3">${esc(s.terms)}</textarea></div>
+        <div><label class="flabel">Invoice footer</label><input class="field" id="s-footer" value="${esc(s.footer)}"></div>
       </div>
       <button class="btn btn-red mt-4" id="s-save">Save settings</button>
     </div>
@@ -793,9 +916,25 @@ function renderSettings(){
       </div>
     </div>
   </div>`;
-  $("#s-save").onclick=()=>{ Object.assign(state.settings,{company:$("#s-company").value,tagline:$("#s-tagline").value,address:$("#s-address").value,phone:$("#s-phone").value,email:$("#s-email").value,email2:$("#s-email2").value,instagram:$("#s-ig").value,vatRate:Math.max(0,isNaN(parseFloat($("#s-vat").value))?15:parseFloat($("#s-vat").value)),vatNumber:$("#s-vatno").value,bank:$("#s-bank").value,account:$("#s-acc").value,branch:$("#s-branch").value,terms:$("#s-terms").value,footer:$("#s-footer").value}); save(); render(); toast("Settings saved."); };
+  /* Read every field into settings (also used before add/remove so unsaved typing isn't lost). */
+  const readForm=()=>{ const v=id=>$(id).value; const vr=parseFloat(v("#s-vat"));
+    const banks=$$("#s-banks .bank-row").map(r=>{ const o={}; r.querySelectorAll("[data-bk]").forEach(x=>o[x.dataset.bk]=x.value.trim()); return o; });
+    Object.assign(state.settings,{company:v("#s-company"),tagline:v("#s-tagline"),address:v("#s-address"),contactName:v("#s-contact").trim(),whatsapp:v("#s-wa").replace(/\D/g,""),
+      phone:v("#s-phone"),phone2:v("#s-phone2"),email:v("#s-email"),email2:v("#s-email2"),website:v("#s-web"),instagram:v("#s-ig"),vatNumber:v("#s-vatno"),regNumber:v("#s-reg"),
+      vatRate:isNaN(vr)||vr<0?15:vr,invoicePrefix:v("#s-prefix").trim(),banks,terms:v("#s-terms"),footer:v("#s-footer")});
+    const seq=parseInt(v("#s-seq"),10); if(seq>0) state.settings.nextSeq=seq; };
+  $("#s-save").onclick=()=>{ readForm(); const asked=state.settings.nextSeq; syncSeq(); save(); render();
+    toast(state.settings.nextSeq>asked?`Settings saved. Next number kept at ${state.settings.nextSeq} (already used).`:"Settings saved."); };
+  $("#s-preview").onclick=()=>{ readForm(); syncSeq(); save(); previewInvoice(); };
+  $("#s-bank-add").onclick=()=>{ readForm(); state.settings.banks.push({bank:"",type:"",account:"",branch:""}); save(); renderSettings(); $$("#s-banks [data-bk=bank]").pop()?.focus(); };
+  $$("[data-bdel]").forEach(b=>b.onclick=()=>{ readForm(); state.settings.banks.splice(+b.dataset.bdel,1); save(); renderSettings(); toast("Bank account removed."); });
+  $("#s-pm-add").onclick=()=>{ const m=$("#s-pm-new").value.trim(); if(!m) return toast("Type a payment method first."); readForm();
+    if(state.settings.paymentMethods.some(x=>x.toLowerCase()===m.toLowerCase())) return toast("That method already exists.");
+    state.settings.paymentMethods.push(m); save(); renderSettings(); toast(`Payment method "${m}" added.`); };
+  $("#s-pm-new").onkeydown=e=>{ if(e.key==="Enter"){ e.preventDefault(); $("#s-pm-add").click(); } };
+  $$("[data-pmdel]").forEach(b=>b.onclick=()=>{ readForm(); state.settings.paymentMethods.splice(+b.dataset.pmdel,1); save(); renderSettings(); });
   $("#s-exp-json").onclick=exportJSON; $("#s-exp-csv").onclick=()=>exportInvoicesCSV(state.invoices); $("#s-imp").onclick=()=>$("#file-input").click();
-  $("#s-clear").onclick=()=>{ if(confirm("Erase ALL data? This cannot be undone.")){ state=seed(); save(); render(); toast("All data erased."); }};
+  $("#s-clear").onclick=()=>{ if(confirm("Erase ALL data? This cannot be undone.")){ state=seed(); normalizeState(); save(); render(); toast("All data erased."); }};
 }
 
 /* ---------- Export / Import ---------- */
@@ -834,7 +973,7 @@ function importCSV(text){
       if(!c){ if(!row.customer) return; c={id:uid(),name:row.customer,type:"Other",phone:"",email:"",area:"",address:""}; state.customers.push(c); }
       const hasSub=keys.includes("subtotal"); const sub=hasSub?num(row.subtotal):num(row.total); const vat=hasSub?num(row.vat):0;
       const inv={id:uid(),number:row.number||nextNumber(),customerId:c.id,date:isoOr(row.date,today()),due:isoOr(row.due,isoOr(row.date,today())),
-        items:[{productId:"",name:row.description||"Imported invoice",qty:1,price:sub,vat:vat>0}],discount:num(row.discount),status:(row.status||"sent").toLowerCase(),notes:"Imported",payments:[]};
+        items:[{productId:"",name:row.description||"Imported invoice",qty:1,price:sub,vat:vat>0}],discount:num(row.discount),vatRate:(sub>0&&vat>0)?Math.round(vat/sub*10000)/100:+state.settings.vatRate,payMethods:[],payDetails:"",status:(row.status||"sent").toLowerCase(),notes:"Imported",payments:[]};
       if(!["draft","sent","partial","paid","overdue"].includes(inv.status)) inv.status="sent";
       const paid=keys.includes("paid")?num(row.paid):(inv.status==="paid"?calc(inv).total:0);
       if(paid>0) inv.payments.push({id:uid(),date:inv.date,amount:paid,method:"Imported",ref:""});
@@ -846,16 +985,15 @@ function importCSV(text){
     return n+" products imported";
   }
   if(keys.includes("name")){
-    rows.forEach(row=>{ if(!row.name) return; state.customers.push({id:uid(),name:row.name,type:row.type||"Other",phone:row.phone||"",email:row.email||"",area:row.area||"",address:row.address||""}); n++; });
+    rows.forEach(row=>{ if(!row.name) return; state.customers.push({id:uid(),name:row.name,type:row.type||"Other",phone:row.phone||"",email:row.email||"",area:row.area||"",address:row.address||"",vatNo:row["vat no"]||row.vatno||row["vat number"]||""}); n++; });
     return n+" customers imported";
   }
   throw new Error("unrecognised CSV headers");
 }
 function importJSON(text){
   const data=JSON.parse(text); if(!Array.isArray(data.invoices)||!Array.isArray(data.customers)) throw new Error("not a PGD backup file");
-  state={settings:{...DEFAULT_SETTINGS,...(data.settings||{})},customers:data.customers,products:Array.isArray(data.products)?data.products:[],invoices:data.invoices};
-  state.invoices.forEach(i=>{ i.items=Array.isArray(i.items)?i.items:[]; i.payments=Array.isArray(i.payments)?i.payments:[]; i.payments.forEach(p=>{ p.amount=+p.amount||0; p.id=p.id||uid(); }); });
-  syncSeq(); return "Backup imported";
+  state={settings:{...(data.settings||{}),productsSeeded:true},customers:data.customers,products:Array.isArray(data.products)?data.products:[],invoices:data.invoices};
+  normalizeState(); return "Backup imported";
 }
 $("#file-input").addEventListener("change",e=>{
   const f=e.target.files[0]; if(!f) return; const r=new FileReader();

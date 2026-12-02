@@ -15,7 +15,8 @@ const ok = (name, cond) => { if (cond) { pass++; console.log("PASS", name); } el
 const fire = (el, type) => el.dispatchEvent(new window.Event(type, { bubbles: true }));
 
 // 1. Starts empty
-ok("starts empty", window.__ev("state.invoices.length===0 && state.customers.length===0 && state.products.length===0"));
+ok("starts empty (no invoices/customers)", window.__ev("state.invoices.length===0 && state.customers.length===0"));
+ok("standard PGD products seeded with no prices", window.__ev("state.products.length===8 && state.products.every(p=>p.price===0) && state.products[0].name==='9kg LP Gas'"));
 
 // 2. Add customer via modal
 window.__ev("editCustomer")();
@@ -30,12 +31,13 @@ window.__ev("editProduct")();
 $("#pr-name").value = "LPG Cylinder 14kg — Filled";
 $("#pr-price").value = "565";
 $("#pr-save").click();
-ok("product saved", window.__ev("state.products.length===1 && state.products[0].price===565"));
+const TP="state.products.find(p=>p.price===565)";
+ok("product saved", window.__ev("state.products.length===9 && !!"+TP));
 
 // 4. New invoice: pick product, qty 2 -> line total + totals update live
 window.__ev("openInvoice")();
 const sel = $(".it-prod");
-sel.value = window.__ev("state.products[0].id");
+sel.value = window.__ev(TP+".id");
 sel.dispatchEvent(new window.Event("change", { bubbles: true }));
 ok("product fills name+price", $(".it-name").value.includes("14kg") && +$(".it-price").value === 565);
 $(".it-qty").value = "2";
@@ -104,7 +106,7 @@ $$(".it-del")[1].click(); ok("row deleted", $$("#e-items tr").length===1);
 window.__ev("closeModal()"); window.__ev("openInvoice")(); const n1=$("#e-number").value; window.__ev("closeModal()"); window.__ev("openInvoice")();
 ok("number not burned on cancel", $("#e-number").value===n1 && n1==="PGD-1002");
 // 16. Mark as paid via status
-const sel2=$(".it-prod"); sel2.value=window.__ev("state.products[0].id"); sel2.dispatchEvent(new window.Event("change",{bubbles:true}));
+const sel2=$(".it-prod"); sel2.value=window.__ev(TP+".id"); sel2.dispatchEvent(new window.Event("change",{bubbles:true}));
 $("#e-status").value="paid"; $("#e-save").click();
 ok("mark paid records payment", window.__ev("state.invoices.length===2 && state.invoices[1].status==='paid' && state.invoices[1].payments.length===1 && state.invoices[1].number==='PGD-1002'"));
 ok("nextSeq advanced", window.__ev("state.settings.nextSeq===1003"));
@@ -220,5 +222,83 @@ E('go')("customers"); document.querySelector('[data-cout="c1"]').click();
 ok("customer outstanding -> unpaid for customer", E("filter.customer")==="c1" && E("filter.status")==="outstanding" && $$("#view tbody tr").length===2);
 // bell
 E('go')("dashboard"); ok("bell counts follow-ups", +$("#bell-badge").textContent>=0);
+
+// ===== Invoice restructure (paper invoice layout + editable company profile) =====
+E("(()=>{state.invoices=[];state.customers=[];state.products=[];save();})()");
+E("go")("products"); $("#p-std").click();
+ok("restore button re-adds all 8 standard products", E("state.products.length")===8);
+ok("profile defaults from paper invoice", E("state.settings.address.includes('30 Houthammers Road') && state.settings.vatNumber==='4590281913' && state.settings.regNumber==='2012/027971/07' && state.settings.tagline==='Fast, Efficient & Reliable' && state.settings.email==='pgas200@yahoo.com' && state.settings.website==='www.PGDgas.co.za' && state.settings.phone2==='072 615 8799'"));
+ok("two default bank accounts (FNB + Capitec)", E("state.settings.banks.length===2 && state.settings.banks[0].account==='62667340104' && state.settings.banks[1].branch==='450105'"));
+ok("default payment methods EFT + COD", E("JSON.stringify(state.settings.paymentMethods)==='[\"EFT\",\"COD\"]'"));
+// paper sample: El Nino Trading, 50 x 9kg @ R234
+E("(()=>{state.customers.push({id:'cel',name:'El Nino Trading Pty',type:'Trade',phone:'011 555 0101',email:'',area:'Devland',address:'12 Main Rd',vatNo:'4123456789'}); state.products.find(p=>p.name==='9kg LP Gas').price=234; save();})()");
+E("openInvoice()"); $("#e-customer").value="cel";
+const p9=E("state.products.find(p=>p.name==='9kg LP Gas').id");
+$(`[data-qa="${p9}"]`).click();
+ok("quick add fills first blank row", $$("#e-items tr").length===1 && $(".it-name").value==="9kg LP Gas" && +$(".it-price").value===234);
+$(".it-qty").value="50"; fire($(".it-qty"),"input");
+ok("sub-total 11 700", norm($("#t-sub").textContent).includes("11700,00"));
+ok("VAT 15% = 1 755", norm($("#t-vat").textContent).includes("1755,00"));
+ok("total 13 455", norm($("#t-total").textContent).includes("13455,00"));
+$$(".pm-cb").find(c=>c.value==="EFT").checked=true;
+$("#e-pm-new").value="SnapScan"; $("#e-pm-add").click();
+ok("custom payment method added + ticked", E("state.settings.paymentMethods.includes('SnapScan')") && $$(".pm-cb").filter(c=>c.checked).map(c=>c.value).join()==="EFT,SnapScan" && $(".it-qty").value==="50");
+$("#e-paydetails").value="Ref 11858";
+$("#e-vatrate").value="10"; fire($("#e-vatrate"),"input");
+ok("per-invoice VAT rate changes totals live", norm($("#t-vat").textContent).includes("1170,00") && norm($("#t-total").textContent).includes("12870,00"));
+$("#e-vatrate").value="15"; fire($("#e-vatrate"),"input");
+$("#e-save").click();
+const elInv=E("state.invoices.find(i=>i.customerId==='cel')");
+ok("invoice saved with methods/details/rate", elInv && elInv.payMethods.join()==="EFT,SnapScan" && elInv.payDetails==="Ref 11858" && elInv.vatRate===15);
+E(`printInvoice('${elInv.id}')`);
+const pa=$("#print-area"), pt=norm(pa.textContent);
+ok("print: header contact + regs", pt.includes("30HouthammersRoad") && pt.includes("Edward:0731382268/0726158799") && pt.includes("pgas200@yahoo.com") && pt.includes("www.PGDgas.co.za") && pt.includes("VATNo.4590281913") && pt.includes("CK:2012/027971/07") && pt.includes("Fast,Efficient&Reliable"));
+ok("print: INVOICE N° + customer details", pt.includes("INVOICE") && pt.includes("N°"+elInv.number) && pt.includes("ElNinoTradingPty") && pt.includes("0115550101") && pt.includes("12MainRd") && pt.includes("4123456789"));
+ok("print: columns QTY/DESCRIPTION/UNIT PRICE/TOTAL", [...pa.querySelectorAll("th")].map(t=>t.textContent).join("|")==="QTY|DESCRIPTION|UNIT PRICE|TOTAL");
+ok("print: line 50 x 9kg @ 234 = 11 700", pt.includes("509kgLPGas") && pt.includes("R234,00") && pt.includes("R11700,00"));
+ok("print: payment ticks", pa.querySelectorAll(".cb.on").length===2 && pa.querySelectorAll(".cb").length===3 && pt.includes("Ref11858"));
+ok("print: bank boxes", pa.querySelectorAll(".bank").length===2 && pt.includes("FirstNationalBank") && pt.includes("62667340104") && pt.includes("Capitec") && pt.includes("1053225164"));
+ok("print: SUB-TOTAL / VAT@15% / TOTAL", pt.includes("SUB-TOTALR11700,00") && pt.includes("VAT@15%R1755,00") && pt.includes("TOTALR13455,00"));
+ok("print: received-in-good-order line + kept terms/safety", pt.includes("Receivedingoodorderby:") && pt.includes("Terms:") && pt.includes("Safety:"));
+// changing default VAT later must NOT change an issued invoice
+E("go")("settings"); $("#s-vat").value="16"; $("#s-save").click();
+ok("old invoice keeps its own VAT rate", norm(E(`(()=>{printInvoice('${elInv.id}');return document.querySelector('#print-area').textContent})()`)).includes("VAT@15%"));
+E("openInvoice()"); ok("new invoice uses new default VAT", $("#e-vatrate").value==="16"); E("closeModal()");
+// settings: edit everything, banks add/remove, methods remove
+E("go")("settings");
+$("#s-address").value="1 New St\nSoweto"; $("#s-phone2").value=""; $("#s-reg").value="CK-TEST";
+$("#s-bank-add").click();
+ok("bank row added (unsaved edits kept)", $$("#s-banks .bank-row").length===3 && $("#s-address").value==="1 New St\nSoweto");
+const lastRow=$$("#s-banks .bank-row").pop(); lastRow.querySelector('[data-bk=bank]').value="Nedbank"; lastRow.querySelector('[data-bk=account]').value="999";
+$('[data-bdel="1"]').click();
+ok("bank removed", E("state.settings.banks.map(b=>b.bank).join()")==="First National Bank,Nedbank");
+$(`[data-pmdel="${E("state.settings.paymentMethods.indexOf('SnapScan')")}"]`).click();
+ok("payment method removed in settings", !E("state.settings.paymentMethods.includes('SnapScan')"));
+$("#s-save").click();
+E(`printInvoice('${elInv.id}')`); const pt2=norm($("#print-area").textContent);
+ok("print reflects edited profile", pt2.includes("1NewSt") && pt2.includes("Soweto") && pt2.includes("CK:CK-TEST") && pt2.includes("Nedbank") && !pt2.includes("Capitec") && !pt2.includes("0726158799") && $("#print-area .inv-co").innerHTML.includes("<br>Soweto"));
+ok("used method still ticked on its invoice", pt2.includes("SnapScan") && $$("#print-area .cb.on").length===2);
+$("#s-seq").value="11859"; $("#s-prefix").value=""; $("#s-save").click();
+ok("invoice numbering editable", E("peekNumber()")==="11859");
+$("#s-preview").click(); ok("preview opens with layout", $("#modal .inv-preview .inv") && $("#modal-title").textContent.includes("preview")); E("closeModal()");
+// products are removable + restorable
+E("go")("products");
+const del9=[...document.querySelectorAll("#view tbody tr")].find(r=>r.textContent.includes("48kg LP Gas DV")).querySelector("[data-del]"); del9.click();
+ok("standard product removable", !E("state.products.some(p=>p.name==='48kg LP Gas DV')"));
+$("#p-std").click(); ok("restore standard products", E("state.products.some(p=>p.name==='48kg LP Gas DV')") && E("state.products.filter(p=>p.name==='9kg LP Gas').length")===1);
+// backup round-trip keeps new fields and does not re-seed deleted products
+E("(()=>{state.products=state.products.filter(p=>p.name!=='Empty Cylinders');save();})()");
+const bk=JSON.stringify(E("state"));
+ok("import keeps profile + no reseed", E(`importJSON(${JSON.stringify(bk)})`)==="Backup imported" && E("state.settings.regNumber")==="CK-TEST" && !E("state.products.some(p=>p.name==='Empty Cylinders')"));
+// migration of an old (v1) saved profile
+const old={settings:{company:"PGD Gas Distributors",tagline:"Joburg South LPG Supply",address:"Houthamer Rd, Devland, Johannesburg South, Gauteng, South Africa",phone:"073 138 2268",email:"info@pgdgas.co.za",email2:"pgas200@yahoo.com",instagram:"@pgd_gasdistributors",vatRate:15,vatNumber:"",bank:"Standard Bank",account:"123",branch:"051001",terms:"My terms",footer:"f",nextSeq:1005},
+  customers:[],products:[{id:"x",name:"Custom",price:10,vat:true}],invoices:[{id:"o1",number:"PGD-1004",customerId:"",date:"2026-01-01",due:"2026-01-08",items:[{name:"a",qty:1,price:100,vat:true}],discount:0,status:"sent",payments:[]}]};
+const dom2=new JSDOM(html,{runScripts:"outside-only",url:"http://localhost/"}); dom2.window.localStorage.setItem("pgd_invoice_v2",JSON.stringify(old));
+dom2.window.confirm=()=>true; dom2.window.print=()=>{}; dom2.window.scrollTo=()=>{};
+dom2.window.eval(js+"\nwindow.__ev=s=>eval(s);"); const E2=dom2.window.__ev;
+ok("migration: old defaults upgraded", E2("state.settings.address").includes("30 Houthammers") && E2("state.settings.tagline")==="Fast, Efficient & Reliable" && E2("state.settings.email")==="pgas200@yahoo.com" && E2("state.settings.vatNumber")==="4590281913");
+ok("migration: user edits kept", E2("state.settings.terms")==="My terms" && E2("state.settings.nextSeq")===1005);
+ok("migration: old bank kept + PGD banks added", E2("state.settings.banks.map(b=>b.bank).join()")==="Standard Bank,First National Bank,Capitec" && E2("state.settings.bank")===undefined);
+ok("migration: products kept + standard added once", E2("state.products.length")===9 && E2("state.invoices[0].vatRate")===15);
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

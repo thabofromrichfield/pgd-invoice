@@ -1,13 +1,17 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../lib/store.jsx';
 import { fmtMoney, fmtDate, downloadCSV } from '../lib/utils.js';
-import { Confirm, Empty, toast } from '../components/ui.jsx';
+import { Confirm, Empty, Pagination, toast } from '../components/ui.jsx';
 
 export default function Payments() {
   const { db, remove, clientById } = useStore();
   const cur = db.settings.currency;
   const [q, setQ] = useState('');
   const [del, setDel] = useState(null);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
+  useEffect(() => { setPage(1); }, [q, pageSize]);
 
   const rows = useMemo(() => [...db.payments]
     .sort((a, b) => b.date.localeCompare(a.date))
@@ -17,6 +21,7 @@ export default function Payments() {
       return (inv?.number || '').toLowerCase().includes(q.toLowerCase()) || (p.reference || '').toLowerCase().includes(q.toLowerCase()) || (clientById(inv?.clientId)?.name || '').toLowerCase().includes(q.toLowerCase());
     }), [db.payments, q]);
 
+  const pageRows = rows.slice((page - 1) * pageSize, page * pageSize);
   const total = rows.reduce((s, p) => s + (Number(p.amount) || 0), 0);
 
   const exportCSV = () => {
@@ -37,7 +42,7 @@ export default function Payments() {
       </div>
       <div className="card"><div className="table-wrap"><table>
         <thead><tr><th>Date</th><th>Invoice</th><th>Client</th><th className="num">Amount</th><th>Method</th><th>Reference</th><th className="num">Actions</th></tr></thead>
-        <tbody>{rows.map((p) => {
+        <tbody>{pageRows.map((p) => {
           const inv = db.invoices.find((i) => i.id === p.invoiceId);
           return (
             <tr key={p.id}>
@@ -48,7 +53,9 @@ export default function Payments() {
             </tr>
           );
         })}</tbody>
-      </table>{rows.length === 0 && <Empty icon="💳" title="No payments recorded" hint="Record payments from the invoice view or the Pay button." />}</div></div>
+      </table>{rows.length === 0 && <Empty icon="💳" title="No payments recorded" hint="Record payments from the invoice view or the Pay button." />}</div>
+      <Pagination page={page} pageSize={pageSize} total={rows.length} onPage={setPage} onPageSize={setPageSize} />
+      </div>
       {del && <Confirm message="Delete this payment? The invoice balance will increase." onNo={() => setDel(null)} onYes={() => { remove('payments', del.id); setDel(null); toast('Payment deleted'); }} />}
     </div>
   );

@@ -1,9 +1,11 @@
 import React, { useMemo } from 'react';
 import { useStore } from '../lib/store.jsx';
-import { fmtMoney, fmtDate, fmtNum, calcInvoice, todayISO } from '../lib/utils.js';
-import { BarChart, LineChart, Pill } from '../components/ui.jsx';
+import { fmtMoney, fmtDate, fmtNum, timeAgo } from '../lib/utils.js';
+import { LineChart, Pill } from '../components/ui.jsx';
 
-export default function Dashboard({ go }) {
+const KIND_ICON = { invoice: '🧾', payment: '💳', client: '👥', supplier: '🏭', purchase: '💧', system: '⚙️' };
+
+export default function Dashboard({ go, openInvoiceForm }) {
   const { db, invoiceTotal, invoicePaid, displayStatus, clientById, stock } = useStore();
   const cur = db.settings.currency;
 
@@ -19,7 +21,6 @@ export default function Dashboard({ go }) {
     return { totalInvoiced, collected, outstanding, overdue, purchaseCost, margin: totalInvoiced - purchaseCost };
   }, [db.invoices, db.purchases, db.payments]);
 
-  // Revenue (invoiced) per month — last 6 months
   const monthly = useMemo(() => {
     const months = [];
     const now = new Date();
@@ -35,17 +36,22 @@ export default function Dashboard({ go }) {
 
   const recent = [...db.invoices].sort((a, b) => b.issueDate.localeCompare(a.issueDate)).slice(0, 6);
   const overdueList = db.invoices.filter((i) => displayStatus(i) === 'overdue');
-  const lowStock = stock.available < 20000; // < 20 kL
+  const lowStock = stock.available < (db.prefs?.lowStockKL || 20) * 1000;
 
   return (
     <div>
-      {/* How the business works */}
       <div className="card" style={{ marginBottom: 16 }}>
         <div className="flow">
           <span className="step">💧 Buy water from trusted suppliers</span><span className="arrow">→</span>
           <span className="step">🚚 Store & distribute</span><span className="arrow">→</span>
           <span className="step">🧾 Invoice clients for water sold</span><span className="arrow">→</span>
           <span className="step">💰 Get paid</span>
+        </div>
+        <div className="quick-actions">
+          <button className="btn small primary" onClick={() => openInvoiceForm(null)}>+ New invoice</button>
+          <button className="btn small" onClick={() => go('purchases')}>💧 Record purchase</button>
+          <button className="btn small" onClick={() => go('clients')}>👥 Add client</button>
+          <button className="btn small" onClick={() => go('suppliers')}>🏭 Add supplier</button>
         </div>
       </div>
 
@@ -105,6 +111,17 @@ export default function Dashboard({ go }) {
             <button className="btn small" onClick={() => go('reports')}>View reports</button>
           </div>
         </div>
+      </div>
+
+      <div className="card" style={{ marginTop: 16 }}>
+        <h3>Recent activity</h3>
+        {db.activity.length === 0 && <p className="muted small">No activity yet.</p>}
+        <div className="timeline">
+          {db.activity.slice(0, 6).map((a) => (
+            <div key={a.id} className="tl-item"><span className="tl-dot">{KIND_ICON[a.kind] || '•'}</span><span style={{ flex: 1 }}>{a.message}</span><span className="small muted">{timeAgo(a.at)}</span></div>
+          ))}
+        </div>
+        <div style={{ marginTop: 10 }}><button className="btn small" onClick={() => go('activity')}>View full activity log →</button></div>
       </div>
     </div>
   );

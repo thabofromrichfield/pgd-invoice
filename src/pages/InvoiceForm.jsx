@@ -5,13 +5,14 @@ import { Modal, toast } from '../components/ui.jsx';
 
 const blankItem = () => ({ id: uid(), name: WATER_PRODUCTS[0].name, unit: WATER_PRODUCTS[0].unit, qty: 1, price: WATER_PRODUCTS[0].price, litres: WATER_PRODUCTS[0].litres });
 
-export default function InvoiceForm({ initial, onClose }) {
+export default function InvoiceForm({ initial, presetClientId, onClose }) {
   const { db, add, update, nextInvoiceNumber } = useStore();
   const s = db.settings;
+  const [err, setErr] = useState('');
   const [f, setF] = useState(() => initial ? {
     ...initial, items: initial.items.map((x) => ({ ...x })),
   } : {
-    clientId: db.clients[0]?.id || '', issueDate: todayISO(), dueDate: addDays(todayISO(), s.paymentTermsDays),
+    clientId: presetClientId || db.clients[0]?.id || '', issueDate: todayISO(), dueDate: addDays(todayISO(), s.paymentTermsDays),
     status: 'draft', discountPct: 0, deliveryFee: s.defaultDeliveryFee, notes: '', items: [blankItem()],
   });
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
@@ -27,8 +28,11 @@ export default function InvoiceForm({ initial, onClose }) {
   const t = calcInvoice(f, s.vatRate);
 
   const save = (status) => {
-    if (!f.clientId) return toast('Select a client');
-    if (!f.items.length) return toast('Add at least one line item');
+    if (!f.clientId) { setErr('Please select a client.'); return; }
+    if (!f.items.length) { setErr('Add at least one line item.'); return; }
+    if (f.items.some((it) => !it.name || Number(it.qty) <= 0)) { setErr('Every line item needs a product and a quantity greater than zero.'); return; }
+    if (!f.issueDate) { setErr('Please choose an issue date.'); return; }
+    setErr('');
     const payload = { ...f, status: status || f.status, number: initial ? f.number : nextInvoiceNumber() };
     if (initial) update('invoices', initial.id, payload); else add('invoices', payload);
     toast(initial ? 'Invoice updated' : `Invoice ${payload.number} created`);
@@ -87,6 +91,7 @@ export default function InvoiceForm({ initial, onClose }) {
         </tbody>
       </table>
 
+      {err && <p className="form-error">{err}</p>}
       <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 16 }}>
         <button className="btn" onClick={onClose}>Cancel</button>
         <button className="btn" onClick={() => save('draft')}>Save as draft</button>

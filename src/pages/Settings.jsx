@@ -1,14 +1,36 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useStore } from '../lib/store.jsx';
+import { downloadJSON } from '../lib/utils.js';
 import { Confirm, toast } from '../components/ui.jsx';
 
 export default function Settings() {
-  const { db, saveSettings, resetData } = useStore();
+  const { db, saveSettings, savePrefs, resetData, exportData, importData } = useStore();
   const [f, setF] = useState(db.settings);
   const [confirmReset, setConfirmReset] = useState(false);
+  const fileRef = useRef(null);
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
 
   const save = () => { saveSettings(f); toast('Settings saved'); };
+
+  const doExport = () => {
+    downloadJSON(`visionaries-water-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.parse(exportData()));
+    toast('Backup downloaded');
+  };
+
+  const doImport = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try { importData(JSON.parse(reader.result)); toast('Backup restored'); }
+      catch { toast('Could not read that file — is it a Visionaries Water backup?'); }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
+  const prefs = db.prefs || {};
+  const toggle = (k) => { savePrefs({ [k]: !prefs[k] }); toast('Notification preference saved'); };
 
   return (
     <div>
@@ -40,12 +62,30 @@ export default function Settings() {
         <button className="btn primary" onClick={save}>Save settings</button>
       </div>
 
-      <div className="card">
-        <h3>Data</h3>
-        <p className="small muted">All data is stored in this browser (localStorage). A production-ready Supabase schema is included in <code>supabase/schema.sql</code> for when you connect a database.</p>
-        <button className="btn danger" onClick={() => setConfirmReset(true)}>Reset all data to demo seed</button>
+      <div className="card" style={{ marginBottom: 16 }}>
+        <h3>Notifications</h3>
+        <p className="small muted">Choose which alerts appear in the notification bell (top-right).</p>
+        <label className="switch-row"><input type="checkbox" checked={!!prefs.overdueAlerts} onChange={() => toggle('overdueAlerts')} /> ⏰ Overdue invoices</label>
+        <label className="switch-row"><input type="checkbox" checked={!!prefs.dueSoonAlerts} onChange={() => toggle('dueSoonAlerts')} /> 📅 Invoices due within 3 days</label>
+        <label className="switch-row"><input type="checkbox" checked={!!prefs.lowStockAlerts} onChange={() => toggle('lowStockAlerts')} /> 💧 Low water stock</label>
+        <label className="switch-row"><input type="checkbox" checked={!!prefs.pendingAlerts} onChange={() => toggle('pendingAlerts')} /> 🚚 Pending supplier deliveries</label>
+        <div className="field" style={{ maxWidth: 220, marginTop: 10 }}>
+          <label>Low stock threshold (kL)</label>
+          <input type="number" min="0" step="1" className="input" value={prefs.lowStockKL ?? 20} onChange={(e) => savePrefs({ lowStockKL: Number(e.target.value) })} />
+        </div>
       </div>
-      {confirmReset && <Confirm message="Reset ALL data (clients, invoices, purchases, payments) back to the demo seed?" onNo={() => setConfirmReset(false)} onYes={() => { resetData(); setConfirmReset(false); toast('Data reset to demo seed'); }} />}
+
+      <div className="card">
+        <h3>Data backup</h3>
+        <p className="small muted">All data is stored in this browser (localStorage). Export a full backup regularly, or restore one. A production-ready Supabase schema is included in <code>supabase/schema.sql</code>.</p>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <button className="btn" onClick={doExport}>⬇ Export backup (JSON)</button>
+          <button className="btn" onClick={() => fileRef.current?.click()}>⬆ Restore backup</button>
+          <input ref={fileRef} type="file" accept="application/json" style={{ display: 'none' }} onChange={doImport} />
+          <button className="btn danger" onClick={() => setConfirmReset(true)}>Reset all data to demo seed</button>
+        </div>
+      </div>
+      {confirmReset && <Confirm message="Reset ALL data (clients, invoices, purchases, payments, activity) back to the demo seed?" onNo={() => setConfirmReset(false)} onYes={() => { resetData(); setConfirmReset(false); toast('Data reset to demo seed'); }} />}
     </div>
   );
 }

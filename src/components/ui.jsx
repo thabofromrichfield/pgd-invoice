@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 /* ── brand droplet logo ── */
 export function DropLogo({ size = 38 }) {
@@ -31,8 +31,24 @@ export function Toasts() {
   return <div className="toasts">{items.map((t) => <div key={t.id} className="toast">{t.msg}</div>)}</div>;
 }
 
-/* ── modal ── */
+/* ── click-outside hook (for dropdowns) ── */
+export function useClickOutside(onOutside) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const h = (e) => { if (ref.current && !ref.current.contains(e.target)) onOutside(); };
+    document.addEventListener('mousedown', h);
+    return () => document.removeEventListener('mousedown', h);
+  }, [onOutside]);
+  return ref;
+}
+
+/* ── modal (Esc closes) ── */
 export function Modal({ title, onClose, children, wide }) {
+  useEffect(() => {
+    const h = (e) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', h);
+    return () => document.removeEventListener('keydown', h);
+  }, [onClose]);
   return (
     <div className="overlay" onClick={onClose}>
       <div className={`modal ${wide ? 'wide' : ''}`} onClick={(e) => e.stopPropagation()}>
@@ -53,6 +69,40 @@ export function Confirm({ message, onYes, onNo }) {
         <button className="btn danger" onClick={onYes}>Yes, continue</button>
       </div>
     </Modal>
+  );
+}
+
+/* ── pagination ── */
+export function Pagination({ page, pageSize, total, onPage, onPageSize }) {
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
+  const to = Math.min(total, page * pageSize);
+  const pages = [];
+  const win = [page - 2, page - 1, page, page + 1, page + 2].filter((p) => p >= 1 && p <= totalPages);
+  return (
+    <div className="pagination">
+      <span className="small muted">Showing {from}–{to} of {total}</span>
+      <div className="pg-btns">
+        <button className="btn small" disabled={page <= 1} onClick={() => onPage(page - 1)}>← Prev</button>
+        {win.map((p) => <button key={p} className={`btn small ${p === page ? 'primary' : ''}`} onClick={() => onPage(p)}>{p}</button>)}
+        <button className="btn small" disabled={page >= totalPages} onClick={() => onPage(page + 1)}>Next →</button>
+      </div>
+      <label className="small muted">Rows
+        <select className="input" style={{ width: 'auto', marginLeft: 6 }} value={pageSize} onChange={(e) => onPageSize(Number(e.target.value))}>
+          {[10, 25, 50].map((n) => <option key={n} value={n}>{n}</option>)}
+        </select>
+      </label>
+    </div>
+  );
+}
+
+/* ── sortable table header ── */
+export function SortTh({ label, k, sort, onSort, num }) {
+  const active = sort.key === k;
+  return (
+    <th className={num ? 'num' : ''} onClick={() => onSort(k)} style={{ cursor: 'pointer', userSelect: 'none' }} title="Click to sort">
+      {label} {active ? (sort.dir === 'asc' ? '▲' : '▼') : <span style={{ opacity: .35 }}>↕</span>}
+    </th>
   );
 }
 

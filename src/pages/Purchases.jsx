@@ -1,7 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../lib/store.jsx';
 import { fmtMoney, fmtDate, fmtNum, downloadCSV, todayISO, uid } from '../lib/utils.js';
-import { Modal, Confirm, Pill, Empty, toast } from '../components/ui.jsx';
+import { Modal, Confirm, Pill, Empty, Pagination, SortTh, toast } from '../components/ui.jsx';
 
 export default function Purchases() {
   const { db, add, update, remove, supplierById, stock } = useStore();
@@ -10,17 +10,30 @@ export default function Purchases() {
   const [filter, setFilter] = useState('all');
   const [form, setForm] = useState(null);
   const [del, setDel] = useState(null);
+  const [sort, setSort] = useState({ key: 'date', dir: 'desc' });
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
+  useEffect(() => { setPage(1); }, [q, filter, pageSize]);
 
   const totalOf = (p) => (Number(p.volumeKL) || 0) * (Number(p.costPerKL) || 0) + (Number(p.deliveryFee) || 0);
 
   const rows = useMemo(() => [...db.purchases]
-    .sort((a, b) => b.date.localeCompare(a.date))
     .filter((p) => {
       if (filter !== 'all' && p.status !== filter) return false;
       if (!q) return true;
       const s = supplierById(p.supplierId);
       return (s?.name || '').toLowerCase().includes(q.toLowerCase()) || (p.ref || '').toLowerCase().includes(q.toLowerCase()) || (p.product || '').toLowerCase().includes(q.toLowerCase());
-    }), [db.purchases, q, filter]);
+    })
+    .sort((a, b) => {
+      const va = sort.key === 'total' ? totalOf(a) : sort.key === 'volume' ? Number(a.volumeKL) : a.date;
+      const vb = sort.key === 'total' ? totalOf(b) : sort.key === 'volume' ? Number(b.volumeKL) : b.date;
+      const cmp = typeof va === 'number' ? va - vb : String(va).localeCompare(String(vb));
+      return sort.dir === 'asc' ? cmp : -cmp;
+    }), [db.purchases, q, filter, sort]);
+
+  const pageRows = rows.slice((page - 1) * pageSize, page * pageSize);
+  const onSort = (k) => setSort((s) => (s.key === k ? { key: k, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key: k, dir: 'desc' }));
 
   const exportCSV = () => {
     downloadCSV('visionaries-water-purchases.csv', [
@@ -37,7 +50,7 @@ export default function Purchases() {
         <div style={{ display: 'flex', gap: 22, flexWrap: 'wrap' }}>
           <div><div className="muted small">Bought (received)</div><div className="bold" style={{ fontSize: 20 }}>{fmtNum(stock.bought / 1000)} kL</div></div>
           <div><div className="muted small">Sold to clients</div><div className="bold" style={{ fontSize: 20 }}>{fmtNum(stock.sold / 1000)} kL</div></div>
-          <div><div className="muted small">Available</div><div className="bold" style={{ fontSize: 20, color: stock.available < 20000 ? 'var(--red)' : 'var(--green)' }}>{fmtNum(stock.available / 1000)} kL</div></div>
+          <div><div className="muted small">Available</div><div className="bold" style={{ fontSize: 20, color: stock.available < (db.prefs?.lowStockKL || 20) * 1000 ? 'var(--red)' : 'var(--green)' }}>{fmtNum(stock.available / 1000)} kL</div></div>
         </div>
         <div className="stockbar" style={{ marginTop: 10 }}><div style={{ width: `${stock.bought ? Math.min(100, (stock.available / stock.bought) * 100) : 0}%` }} /></div>
       </div>
@@ -55,8 +68,15 @@ export default function Purchases() {
       </div>
 
       <div className="card"><div className="table-wrap"><table>
-        <thead><tr><th>Date</th><th>Supplier</th><th>Product</th><th className="num">Volume</th><th className="num">Cost / kL</th><th className="num">Total cost</th><th>Status</th><th className="num">Actions</th></tr></thead>
-        <tbody>{rows.map((p) => (
+        <thead><tr>
+          <SortTh label="Date" k="date" sort={sort} onSort={onSort} />
+          <th>Supplier</th><th>Product</th>
+          <SortTh label="Volume" k="volume" sort={sort} onSort={onSort} num />
+          <th className="num">Cost / kL</th>
+          <SortTh label="Total cost" k="total" sort={sort} onSort={onSort} num />
+          <th>Status</th><th className="num">Actions</th>
+        </tr></thead>
+        <tbody>{pageRows.map((p) => (
           <tr key={p.id}>
             <td>{fmtDate(p.date)}<div className="small muted">{p.ref}</div></td>
             <td>{supplierById(p.supplierId)?.name || '—'}</td>
@@ -72,7 +92,9 @@ export default function Purchases() {
             </div></td>
           </tr>
         ))}</tbody>
-      </table>{rows.length === 0 && <Empty icon="💧" title="No purchases recorded" hint="Record water bought from your suppliers to build stock." />}</div></div>
+      </table>{rows.length === 0 && <Empty icon="💧" title="No purchases recorded" hint="Record water bought from your suppliers to build stock." />}</div>
+      <Pagination page={page} pageSize={pageSize} total={rows.length} onPage={setPage} onPageSize={setPageSize} />
+      </div>
 
       {form && <PurchaseForm initial={form} onClose={() => setForm(null)} onSave={(data) => {
         if (form.id) { update('purchases', form.id, data); toast('Purchase updated'); }
@@ -87,8 +109,14 @@ export default function Purchases() {
 function PurchaseForm({ initial, onClose, onSave }) {
   const { db } = useStore();
   const [f, setF] = useState(initial);
+  const [err, setErr] = useState('');
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
   const total = (Number(f.volumeKL) || 0) * (Number(f.costPerKL) || 0) + (Number(f.deliveryFee) || 0);
+  const save = () => {
+    if (!f.supplierId) { setErr('Please choose a supplier.'); return; }
+    if (Number(f.volumeKL) <= 0) { setErr('Volume must be greater than zero.'); return; }
+    onSave(f);
+  };
   return (
     <Modal title={initial.id ? 'Edit purchase' : 'Record water purchase'} onClose={onClose}>
       <div className="form-grid">
@@ -106,9 +134,10 @@ function PurchaseForm({ initial, onClose, onSave }) {
       </div>
       <div className="field"><label>Notes</label><input className="input" value={f.notes} onChange={(e) => set('notes', e.target.value)} /></div>
       <p className="bold">Total cost: {fmtMoney(total, db.settings.currency)}</p>
+      {err && <p className="form-error">{err}</p>}
       <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
         <button className="btn" onClick={onClose}>Cancel</button>
-        <button className="btn primary" onClick={() => onSave(f)}>Save purchase</button>
+        <button className="btn primary" onClick={save}>Save purchase</button>
       </div>
     </Modal>
   );

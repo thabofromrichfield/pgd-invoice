@@ -51,6 +51,28 @@ export function downloadCSV(filename, rows) {
   URL.revokeObjectURL(url);
 }
 
+export function downloadJSON(filename, obj) {
+  const blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename; a.click();
+  URL.revokeObjectURL(url);
+}
+
+/** "just now", "5 min ago", "2 h ago", "3 days ago", or a date. */
+export function timeAgo(iso) {
+  if (!iso) return '—';
+  const diff = Date.now() - new Date(iso).getTime();
+  const mins = Math.floor(diff / 60000);
+  if (mins < 1) return 'just now';
+  if (mins < 60) return `${mins} min ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs} h ago`;
+  const days = Math.floor(hrs / 24);
+  if (days < 30) return `${days} day${days === 1 ? '' : 's'} ago`;
+  return fmtDate(iso.slice(0, 10));
+}
+
 export const STATUS = {
   draft:     { label: 'Draft',     cls: 'st-draft' },
   sent:      { label: 'Sent',      cls: 'st-sent' },

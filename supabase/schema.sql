@@ -86,6 +86,13 @@ create table if not exists payments (
   created_at  timestamptz default now()
 );
 
+create table if not exists activity_log (
+  id          uuid primary key default gen_random_uuid(),
+  kind        text not null default 'system',  -- invoice | payment | client | supplier | purchase | system
+  message     text not null,
+  created_at  timestamptz default now()
+);
+
 -- Helpful views ---------------------------------------------------------------
 
 create or replace view invoice_totals as

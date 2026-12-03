@@ -1,33 +1,54 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../lib/store.jsx';
-import { fmtMoney, fmtDate, calcInvoice, downloadCSV, PAY_METHODS, todayISO, uid } from '../lib/utils.js';
-import { Modal, Confirm, Pill, Empty, toast } from '../components/ui.jsx';
-import InvoiceForm from './InvoiceForm.jsx';
+import { fmtMoney, fmtDate, calcInvoice, downloadCSV, PAY_METHODS, todayISO, uid, timeAgo } from '../lib/utils.js';
+import { Modal, Confirm, Pill, Empty, Pagination, SortTh, toast } from '../components/ui.jsx';
 
-export default function Invoices({ focusId }) {
-  const { db, add, update, remove, clientById, invoiceTotal, invoicePaid, invoiceBalance, displayStatus } = useStore();
+export default function Invoices({ focusId, openInvoiceForm }) {
+  const { db, add, update, remove, clientById, invoiceTotal, invoicePaid, invoiceBalance, displayStatus, logActivity } = useStore();
   const cur = db.settings.currency;
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState('all');
   const [viewId, setViewId] = useState(focusId || null);
-  const [formOpen, setFormOpen] = useState(false);
-  const [editing, setEditing] = useState(null);
   const [payFor, setPayFor] = useState(null);
   const [confirmDel, setConfirmDel] = useState(null);
+  const [sort, setSort] = useState({ key: 'issueDate', dir: 'desc' });
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [selected, setSelected] = useState(new Set());
+
+  useEffect(() => { if (focusId) setViewId(focusId); }, [focusId]);
+  useEffect(() => { setPage(1); }, [q, filter, pageSize]);
 
   const view = db.invoices.find((i) => i.id === viewId) || null;
 
   const rows = useMemo(() => {
+    const val = (i) => {
+      switch (sort.key) {
+        case 'number': return i.number;
+        case 'dueDate': return i.dueDate || '';
+        case 'total': return invoiceTotal(i);
+        case 'balance': return invoiceBalance(i);
+        case 'status': return displayStatus(i);
+        default: return i.issueDate;
+      }
+    };
     return [...db.invoices]
-      .sort((a, b) => b.issueDate.localeCompare(a.issueDate))
       .filter((i) => {
         const st = displayStatus(i);
         if (filter !== 'all' && st !== filter) return false;
         if (!q) return true;
         const c = clientById(i.clientId);
         return i.number.toLowerCase().includes(q.toLowerCase()) || (c?.name || '').toLowerCase().includes(q.toLowerCase());
+      })
+      .sort((a, b) => {
+        const va = val(a), vb = val(b);
+        const cmp = typeof va === 'number' ? va - vb : String(va).localeCompare(String(vb));
+        return sort.dir === 'asc' ? cmp : -cmp;
       });
-  }, [db.invoices, q, filter, db.payments]);
+  }, [db.invoices, q, filter, sort, db.payments]);
+
+  const pageRows = rows.slice((page - 1) * pageSize, page * pageSize);
+  const onSort = (k) => setSort((s) => (s.key === k ? { key: k, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key: k, dir: 'desc' }));
 
   const exportCSV = () => {
     downloadCSV('visionaries-water-invoices.csv', [
@@ -43,6 +64,22 @@ export default function Invoices({ focusId }) {
     toast(`Duplicated as draft ${inv.number}`);
   };
 
+  const toggleSel = (id) => setSelected((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
+  const allPageSel = pageRows.length > 0 && pageRows.every((i) => selected.has(i.id));
+  const toggleAll = () => setSelected((s) => {
+    const n = new Set(s);
+    if (allPageSel) pageRows.forEach((i) => n.delete(i.id)); else pageRows.forEach((i) => n.add(i.id));
+    return n;
+  });
+
+  const bulk = (action) => {
+    const ids = [...selected];
+    if (action === 'delete') ids.forEach((id) => remove('invoices', id));
+    else ids.forEach((id) => update('invoices', id, { status: action }));
+    toast(`${ids.length} invoice(s) ${action === 'delete' ? 'deleted' : `marked ${action}`}`);
+    setSelected(new Set());
+  };
+
   return (
     <div>
       <div className="toolbar">
@@ -54,15 +91,36 @@ export default function Invoices({ focusId }) {
         </div>
         <div className="spacer" />
         <button className="btn" onClick={exportCSV}>⬇ Export CSV</button>
-        <button className="btn primary" onClick={() => { setEditing(null); setFormOpen(true); }}>+ New invoice</button>
+        <button className="btn primary" onClick={() => openInvoiceForm(null)}>+ New invoice</button>
       </div>
+
+      {selected.size > 0 && (
+        <div className="bulkbar">
+          <span className="bold small">{selected.size} selected</span>
+          <button className="btn small" onClick={() => bulk('sent')}>Mark sent</button>
+          <button className="btn small" onClick={() => bulk('cancelled')}>Cancel</button>
+          <button className="btn small danger" onClick={() => bulk('delete')}>Delete</button>
+          <button className="link small" onClick={() => setSelected(new Set())}>Clear</button>
+        </div>
+      )}
 
       <div className="card">
         <div className="table-wrap"><table>
-          <thead><tr><th>Invoice</th><th>Client</th><th>Issued</th><th>Due</th><th className="num">Total</th><th className="num">Balance</th><th>Status</th><th className="num">Actions</th></tr></thead>
+          <thead><tr>
+            <th><input type="checkbox" checked={allPageSel} onChange={toggleAll} aria-label="Select all on page" /></th>
+            <SortTh label="Invoice" k="number" sort={sort} onSort={onSort} />
+            <th>Client</th>
+            <SortTh label="Issued" k="issueDate" sort={sort} onSort={onSort} />
+            <SortTh label="Due" k="dueDate" sort={sort} onSort={onSort} />
+            <SortTh label="Total" k="total" sort={sort} onSort={onSort} num />
+            <SortTh label="Balance" k="balance" sort={sort} onSort={onSort} num />
+            <SortTh label="Status" k="status" sort={sort} onSort={onSort} />
+            <th className="num">Actions</th>
+          </tr></thead>
           <tbody>
-            {rows.map((i) => (
+            {pageRows.map((i) => (
               <tr key={i.id}>
+                <td><input type="checkbox" checked={selected.has(i.id)} onChange={() => toggleSel(i.id)} aria-label={`Select ${i.number}`} /></td>
                 <td><button className="link" onClick={() => setViewId(i.id)}>{i.number}</button></td>
                 <td>{clientById(i.clientId)?.name || '—'}</td>
                 <td>{fmtDate(i.issueDate)}</td><td>{fmtDate(i.dueDate)}</td>
@@ -71,7 +129,7 @@ export default function Invoices({ focusId }) {
                 <td><Pill status={displayStatus(i)} /></td>
                 <td><div className="row-actions">
                   <button className="btn small" onClick={() => setViewId(i.id)}>View</button>
-                  <button className="btn small" onClick={() => { setEditing(i); setFormOpen(true); }}>Edit</button>
+                  <button className="btn small" onClick={() => openInvoiceForm(i)}>Edit</button>
                   {invoiceBalance(i) > 0 && i.status !== 'cancelled' && <button className="btn small primary" onClick={() => setPayFor(i)}>Pay</button>}
                   <button className="btn small danger" onClick={() => setConfirmDel(i)}>Delete</button>
                 </div></td>
@@ -80,10 +138,11 @@ export default function Invoices({ focusId }) {
           </tbody>
         </table>
         {rows.length === 0 && <Empty icon="🧾" title="No invoices found" hint="Create your first invoice for water sold to a client." />}
-      </div></div>
+        </div>
+        <Pagination page={page} pageSize={pageSize} total={rows.length} onPage={setPage} onPageSize={setPageSize} />
+      </div>
 
-      {view && <InvoiceView inv={view} onClose={() => setViewId(null)} onEdit={() => { setEditing(view); setFormOpen(true); }} onPay={() => setPayFor(view)} onDuplicate={() => duplicate(view)} onStatus={(s) => { update('invoices', view.id, { status: s }); toast(`Invoice ${view.number} marked ${s}`); }} />}
-      {formOpen && <InvoiceForm initial={editing} onClose={() => setFormOpen(false)} />}
+      {view && <InvoiceView inv={view} onClose={() => setViewId(null)} onEdit={() => openInvoiceForm(view)} onPay={() => setPayFor(view)} onDuplicate={() => duplicate(view)} onStatus={(s) => { update('invoices', view.id, { status: s }); toast(`Invoice ${view.number} marked ${s}`); }} />}
       {payFor && <PaymentModal inv={payFor} onClose={() => setPayFor(null)} />}
       {confirmDel && <Confirm message={`Delete invoice ${confirmDel.number}? This cannot be undone.`} onNo={() => setConfirmDel(null)} onYes={() => { remove('invoices', confirmDel.id); setConfirmDel(null); toast('Invoice deleted'); }} />}
     </div>
@@ -92,21 +151,39 @@ export default function Invoices({ focusId }) {
 
 /* ── printable invoice document ── */
 function InvoiceView({ inv, onClose, onEdit, onPay, onDuplicate, onStatus }) {
-  const { db, clientById, invoicePaid, invoiceBalance, displayStatus } = useStore();
+  const { db, clientById, invoicePaid, invoiceBalance, displayStatus, logActivity } = useStore();
   const s = db.settings, cur = s.currency;
   const client = clientById(inv.clientId);
   const t = calcInvoice(inv, s.vatRate);
   const paid = invoicePaid(inv.id), balance = invoiceBalance(inv);
   const st = displayStatus(inv);
   const payments = db.payments.filter((p) => p.invoiceId === inv.id);
+  const timeline = db.activity.filter((a) => a.message.includes(inv.number)).slice(0, 8);
+
+  const emailInvoice = () => {
+    const subject = encodeURIComponent(`Invoice ${inv.number} — ${s.companyName}`);
+    const body = encodeURIComponent(`Dear ${client?.name || 'Client'},\n\nPlease find invoice ${inv.number} for ${fmtMoney(t.total, cur)} (balance ${fmtMoney(balance, cur)}), due ${fmtDate(inv.dueDate)}.\n\nPayment details:\n${s.bankName} — ${s.bankAccount}\nReference: ${inv.number}\n\nThank you,\n${s.companyName}\n${s.phone} · ${s.email}`);
+    window.location.href = `mailto:${client?.email || ''}?subject=${subject}&body=${body}`;
+    logActivity('invoice', `Email draft prepared for invoice ${inv.number}`);
+  };
+
+  const copySummary = async () => {
+    const text = `${s.companyName}\nInvoice ${inv.number} — ${client?.name}\nTotal: ${fmtMoney(t.total, cur)} · Paid: ${fmtMoney(paid, cur)} · Balance: ${fmtMoney(balance, cur)}\nDue: ${fmtDate(inv.dueDate)}\n${s.bankName}: ${s.bankAccount} (Ref: ${inv.number})`;
+    try { await navigator.clipboard.writeText(text); toast('Invoice summary copied'); }
+    catch { toast('Copy not available in this browser'); }
+  };
 
   return (
     <Modal title={`Invoice ${inv.number}`} onClose={onClose} wide>
       <div className="no-print" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
+        <button className="btn small" onClick={onClose}>← Back</button>
         <button className="btn small primary" onClick={() => window.print()}>🖨 Print / Save PDF</button>
+        <button className="btn small" onClick={emailInvoice}>✉ Email invoice</button>
+        <button className="btn small" onClick={copySummary}>⧉ Copy summary</button>
         <button className="btn small" onClick={onEdit}>Edit</button>
         <button className="btn small" onClick={onDuplicate}>Duplicate</button>
         {balance > 0 && inv.status !== 'cancelled' && <button className="btn small" onClick={onPay}>Record payment</button>}
+        {st === 'overdue' && <button className="btn small" onClick={() => { logActivity('invoice', `Payment reminder sent for invoice ${inv.number}`); toast('Reminder logged'); }}>⏰ Log reminder</button>}
         {st === 'draft' && <button className="btn small" onClick={() => onStatus('sent')}>Mark as sent</button>}
         {st === 'sent' && <button className="btn small" onClick={() => onStatus('cancelled')}>Cancel invoice</button>}
         {st === 'cancelled' && <button className="btn small" onClick={() => onStatus('draft')}>Restore to draft</button>}
@@ -167,6 +244,15 @@ function InvoiceView({ inv, onClose, onEdit, onPay, onDuplicate, onStatus }) {
           {inv.notes && <><br /><span className="muted">Note: {inv.notes}</span></>}
         </div>
       </div>
+
+      {timeline.length > 0 && (
+        <div className="no-print" style={{ marginTop: 18 }}>
+          <div className="bold small" style={{ marginBottom: 8 }}>Activity on this invoice</div>
+          <div className="timeline">
+            {timeline.map((a) => <div key={a.id} className="tl-item"><span className="tl-dot" /><span style={{ flex: 1 }}>{a.message}</span><span className="small muted">{timeAgo(a.at)}</span></div>)}
+          </div>
+        </div>
+      )}
     </Modal>
   );
 }
@@ -176,12 +262,13 @@ function PaymentModal({ inv, onClose }) {
   const { db, recordPayment, invoiceBalance, invoiceTotal } = useStore();
   const balance = invoiceBalance(inv);
   const [f, setF] = useState({ date: todayISO(), amount: balance.toFixed(2), method: 'EFT', reference: '', notes: '' });
+  const [err, setErr] = useState('');
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
 
   const save = () => {
     const amt = Number(f.amount);
-    if (!amt || amt <= 0) return toast('Enter a valid amount');
-    if (amt > balance + 0.01) return toast('Amount exceeds the outstanding balance');
+    if (!amt || amt <= 0) { setErr('Enter a valid amount.'); return; }
+    if (amt > balance + 0.01) { setErr('Amount exceeds the outstanding balance.'); return; }
     recordPayment(inv.id, { ...f, amount: amt });
     toast(`Payment of ${fmtMoney(amt, db.settings.currency)} recorded`);
     onClose();
@@ -197,6 +284,7 @@ function PaymentModal({ inv, onClose }) {
         <div className="field"><label>Reference</label><input className="input" value={f.reference} onChange={(e) => set('reference', e.target.value)} placeholder="EFT-REF-001" /></div>
       </div>
       <div className="field"><label>Notes</label><input className="input" value={f.notes} onChange={(e) => set('notes', e.target.value)} /></div>
+      {err && <p className="form-error">{err}</p>}
       <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 8 }}>
         <button className="btn" onClick={onClose}>Cancel</button>
         <button className="btn primary" onClick={save}>Record payment</button>

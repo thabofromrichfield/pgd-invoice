@@ -4,9 +4,6 @@ A complete invoice system for **Visionaries Water (Pty) Ltd**, a water reseller:
 it buys water from well-known, trusted supply companies (suppliers) and invoices
 clients for all the water sold on to them.
 
-> Originally cloned from `pgd-invoice` (which contained no application code — only a
-> README) and built out as a full, working system rebranded for the water business.
-
 ## How the business works in the system
 
 ```

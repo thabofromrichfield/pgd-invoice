@@ -300,5 +300,32 @@ ok("migration: old defaults upgraded", E2("state.settings.address").includes("30
 ok("migration: user edits kept", E2("state.settings.terms")==="My terms" && E2("state.settings.nextSeq")===1005);
 ok("migration: old bank kept + PGD banks added", E2("state.settings.banks.map(b=>b.bank).join()")==="Standard Bank,First National Bank,Capitec" && E2("state.settings.bank")===undefined);
 ok("migration: products kept + standard added once", E2("state.products.length")===9 && E2("state.invoices[0].vatRate")===15);
+
+/* ---- added: invoice/quotation toggle + document scan parser ---- */
+/* Run on a clean slate so this section is independent of the import/migration tests above. */
+window.__ev("state.invoices=[]; state.customers=[]; state.payments=[]; state.settings.nextSeq=1001; state.settings.quoteNext=501; state.settings.invoicePrefix=\"PGD-\"; state.settings.quotePrefix=\"PGD-QT-\";");
+window.__ev("syncSeq(); syncQSeq();");
+$("#modal-close").click();
+window.__ev("editCustomer")();
+$("#cu-name").value="Test Restaurant"; $("#cu-type").value="Restaurant"; $("#cu-area").value="Devland"; $("#cu-save").click();
+ok("setup: customer added on clean slate", window.__ev("state.customers").length===1);
+window.__ev("openInvoice")();
+ok("editor: opens with invoice toggle active + invoice number", $("#e-kind-inv").classList.contains("on") && $("#e-number").value.startsWith("PGD-") && !$("#e-number").value.startsWith("PGD-QT-"));
+$("#e-kind-quote").click();
+ok("toggle: switches to quotation series", $("#e-kind-quote").classList.contains("on") && $("#e-number").value.startsWith("PGD-QT-") && $("#modal-title").textContent.startsWith("New"));
+ok("toggle: label says Quotation number", $("#e-number").closest("div").querySelector("label").textContent==="Quotation number");
+$("#e-kind-inv").click();
+ok("toggle: switches back to invoice series", $("#e-kind-inv").classList.contains("on") && $("#e-number").value.startsWith("PGD-") && !$("#e-number").value.startsWith("PGD-QT-"));
+const P=window.__ev('parseDocText("Invoice No: INV-2024-0917\\nDate: 24/11/2025\\nDue Date: 08/12/2025\\nBill To:\\nSunrise Hotel\\nCement bags 50kg     40     R 105.00     R 4,200.00\\nPVC pipes 3m     15     R 89.50     R 1,342.50\\nSubtotal    R 5,542.50\\nTOTAL DUE    R 6,776.38")');
+ok("scan parser: doc number", P.number==="INV-2024-0917");
+ok("scan parser: day-first dates", P.date==="2025-11-24" && P.due==="2025-12-08");
+ok("scan parser: customer line", P.customer==="Sunrise Hotel");
+ok("scan parser: items qty/price", P.items.length===2 && P.items[0].name==="Cement bags 50kg" && P.items[0].qty===40 && P.items[0].price===105 && P.items[1].qty===15 && P.items[1].price===89.5);
+ok("scan parser: total", P.total===6776.38);
+const Q=window.__ev('parseDocText("QUOTATION QT-2026-004\\n3 x Site Inspection @ R380 = R1,140.00\\nTotal: R1,140.00")');
+ok("scan parser: Nx form + unit price reconciliation", Q.number==="QT-2026-004" && Q.items.length===1 && Q.items[0].qty===3 && Q.items[0].price===380);
+ok("scan parser: matchCustomer exact", window.__ev('matchCustomer("Test Restaurant")')===window.__ev("state.customers[0].id"));
+$("#modal-close").click();
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -159,3 +159,17 @@ label.flabel{display:block;font-size:11px;font-weight:600;letter-spacing:.4px;te
 /* Settings: bank account cards */
 .bank-row{border:1px solid #e6ebf2;border-radius:8px;padding:10px 14px 14px;background:#fafbfd}
 .bank-row-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:13px;color:#3b4859}
+
+/* ── Document type toggle, quote tag & scan panel (added features) ── */
+.kind-seg{display:inline-flex;background:#f0f3f8;border:1px solid #e6ecf5;border-radius:7px;padding:2px;gap:2px}
+.kind-btn{border:0;background:transparent;padding:5px 14px;border-radius:5px;font:inherit;font-size:12.5px;font-weight:600;color:#5a687c;cursor:pointer}
+.kind-btn.on{background:#4585eb;color:#fff}
+.quote-tag{display:inline-block;font-size:9.5px;font-weight:700;letter-spacing:.5px;color:#4585eb;background:#eef3fe;border:1px solid #c9dbfa;border-radius:999px;padding:1px 6px;margin-left:6px;vertical-align:2px}
+.scan-drop{border:1.5px dashed #c9d6ea;border-radius:8px;padding:26px;text-align:center;color:#5a687c;cursor:pointer;background:#f8fafd}
+.scan-drop:hover,.scan-drop.drag{border-color:#4585eb;color:#4585eb}
+.scan-preview{max-width:100%;max-height:280px;border-radius:8px;display:block;margin:10px auto;box-shadow:0 8px 22px rgba(59,72,89,.18)}
+.scan-bar{height:7px;border-radius:999px;background:#eef1f6;overflow:hidden;margin:10px 0}
+.scan-bar>div{height:100%;background:#4585eb;transition:width .25s}
+.scan-field{display:flex;align-items:center;gap:10px;padding:7px 10px;border:1px solid #e6ecf5;border-radius:7px;margin-bottom:8px;background:#fbfcfe}
+.scan-field label{flex:0 0 112px;font-size:12px;font-weight:600;color:#5a687c}
+.scan-field .field{flex:1;min-width:0}

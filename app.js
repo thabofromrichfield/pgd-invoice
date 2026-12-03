@@ -23,10 +23,11 @@ const DEFAULT_SETTINGS = {
   contactName:"Edward", phone:"073 138 2268", phone2:"072 615 8799", whatsapp:"27731382268",
   email:"pgas200@yahoo.com", email2:"info@pgdgas.co.za", website:"www.PGDgas.co.za",
   instagram:"@pgd_gasdistributors", vatRate:15, vatNumber:"4590281913", regNumber:"2012/027971/07",
-  banks:DEFAULT_BANKS, paymentMethods:["EFT","COD"], invoicePrefix:"PGD-",
+  banks:DEFAULT_BANKS, paymentMethods:["EFT","COD"], invoicePrefix:"PGD-", quotePrefix:"PGD-QT-",
   terms:"Payment due within 7 days. Cylinder exchange subject to compatibility and availability.",
   footer:"PGD Gas Distributors · Safe supply, clear communication and approved use. · pgdgas.co.za",
-  nextSeq:1001
+  nextSeq:1001,
+  quoteNext:501
 };
 /* Values that shipped as defaults before profile v2 — only these get upgraded (user edits are never overwritten). */
 const OLD_DEFAULTS={tagline:"Joburg South LPG Supply",address:"Houthamer Rd, Devland, Johannesburg South, Gauteng, South Africa",email:"info@pgdgas.co.za",email2:"pgas200@yahoo.com"};
@@ -35,9 +36,11 @@ function seed(){ return {settings:{...DEFAULT_SETTINGS,profileVersion:2}, custom
 /* ---------- State ---------- */
 let state;
 try{ state = JSON.parse(localStorage.getItem(LS_KEY)) || seed(); }catch(e){ state = seed(); }
-/* Keep nextSeq above every existing invoice number (after load or import). */
-function syncSeq(){ let max=0; state.invoices.forEach(i=>{ const m=String(i.number||"").match(/(\d+)\s*$/); if(m) max=Math.max(max,+m[1]); });
+/* Keep nextSeq/quoteNext above every existing document number (after load or import). */
+function syncSeq(){ let max=0; state.invoices.forEach(i=>{ if(i.kind==="quote") return; const m=String(i.number||"").match(/(\d+)\s*$/); if(m) max=Math.max(max,+m[1]); });
   state.settings.nextSeq=Math.max(+state.settings.nextSeq||1001, max+1); }
+function syncQSeq(){ let max=0; state.invoices.forEach(i=>{ if(i.kind!=="quote") return; const m=String(i.number||"").match(/(\d+)\s*$/); if(m) max=Math.max(max,+m[1]); });
+  state.settings.quoteNext=Math.max(+state.settings.quoteNext||501, max+1); }
 /* Normalise any loaded/imported state: fill new settings, upgrade old defaults, freeze VAT per invoice, seed products once. */
 function normalizeState(){
   const raw=state.settings||{};
@@ -82,6 +85,8 @@ const contactLine=s=>phones(s)?`${s.contactName?s.contactName+": ":"Tel: "}${pho
 const bankText=s=>(s.banks||[]).filter(b=>b.bank||b.account).map(b=>`${b.bank}${b.type?` (${b.type})`:""} · Acc: ${b.account}${b.branch?` · Branch: ${b.branch}`:""}`).join("\n");
 const fmtDate=iso=>{ if(!iso) return ""; const [y,m,d]=String(iso).split("-"); return d?`${d}/${m}/${y}`:iso; };
 const pfx=()=>state.settings.invoicePrefix??"PGD-";
+const pfxQ=()=>state.settings.quotePrefix??"PGD-QT-";
+const docLabel=i=>i&&i.kind==="quote"?"Quotation":"Invoice";
 
 /* ---------- Invoice math ---------- */
 function calc(inv){
@@ -109,8 +114,8 @@ function normalizeStatus(inv){
   if(balance<=0.005) inv.status="paid";
   else if(inv.status==="paid") inv.status="sent";
 }
-function peekNumber(){ syncSeq(); return pfx() + state.settings.nextSeq; }
-function nextNumber(){ syncSeq(); return pfx() + (state.settings.nextSeq++); }
+function peekNumber(kind){ if(kind==="quote"){ syncQSeq(); return pfxQ() + state.settings.quoteNext; } syncSeq(); return pfx() + state.settings.nextSeq; }
+function nextNumber(kind){ const n=peekNumber(kind); if(kind==="quote") state.settings.quoteNext++; else state.settings.nextSeq++; return n; }
 /* Validate + write one invoice to state and storage. Returns false (with toast) if invalid. */
 function persistInvoice(inv){
   if(!inv.customerId || !custById(inv.customerId)){ toast("Select a customer — use + Customer to add one."); return false; }
@@ -120,8 +125,8 @@ function persistInvoice(inv){
   if(!inv.date){ toast("Set an issue date."); return false; }
   if(!inv.due) inv.due=inv.date;
   const clash=state.invoices.find(i=>i.id!==inv.id && i.number===inv.number);
-  if(clash){ inv.number=nextNumber(); toast("Number already used — reassigned to "+inv.number); }
-  else if(inv.number===pfx()+state.settings.nextSeq) state.settings.nextSeq++;
+  if(clash){ inv.number=nextNumber(inv.kind); toast("Number already used — reassigned to "+inv.number); }
+  else if(inv.number===peekNumber(inv.kind)){ if(inv.kind==="quote") state.settings.quoteNext++; else state.settings.nextSeq++; }
   syncSeq(); normalizeStatus(inv); if(inv.status==="paid") inv.nextFollowUp="";
   const ix=state.invoices.findIndex(i=>i.id===inv.id);
   const copy=JSON.parse(JSON.stringify(inv));
@@ -161,7 +166,7 @@ $("#bell-btn").onclick=()=>showInvoices({status:"followup"});
 
 /* ---------- Dashboard ---------- */
 function renderDashboard(){
-  const invs=state.invoices;
+  const invs=state.invoices.filter(i=>i.kind!=="quote");
   const totalInvoiced=invs.reduce((s,i)=>s+calc(i).total,0);
   const collected=invs.reduce((s,i)=>s+calc(i).paid,0);
   const overdueVal=invs.filter(i=>statusOf(i)==="overdue").reduce((s,i)=>s+calc(i).balance,0);
@@ -379,14 +384,14 @@ function renderInvoices(){
   const base=filteredInvoices();
   const list=base.filter(i=>matchStatus(i,filter.status));
   [...selected].forEach(id=>{ if(!list.some(i=>i.id===id)) selected.delete(id); });
-  const tabs=STATUS_TABS.map(t=>{ const l=base.filter(i=>matchStatus(i,t.id)); const amt=l.reduce((s,i)=>s+(t.id==="paid"||t.id==="all"||t.id==="draft"?calc(i).total:calc(i).balance),0);
+  const tabs=STATUS_TABS.map(t=>{ const l=base.filter(i=>matchStatus(i,t.id)); const amt=l.filter(i=>i.kind!=="quote").reduce((s,i)=>s+(t.id==="paid"||t.id==="all"||t.id==="draft"?calc(i).total:calc(i).balance),0);
     return {...t,n:l.length,amt}; });
   const chips=[];
   if(filter.customer){ const c=custById(filter.customer); chips.push(["customer","Customer: "+(c?c.name:"?")]); }
   if(filter.product) chips.push(["product","Item: "+filter.product]);
   if(filter.q) chips.push(["q","Search: "+filter.q]);
   if(filter.from||filter.to) chips.push(["dates","Dates: "+(filter.from||"…")+" → "+(filter.to||"…")]);
-  const tot=list.reduce((a,i)=>{ const t=calc(i); a.total+=t.total; a.paid+=t.paid; a.bal+=t.balance; return a; },{total:0,paid:0,bal:0});
+  const tot=list.filter(i=>i.kind!=="quote").reduce((a,i)=>{ const t=calc(i); a.total+=t.total; a.paid+=t.paid; a.bal+=t.balance; return a; },{total:0,paid:0,bal:0});
   const allSel=list.length>0 && list.every(i=>selected.has(i.id));
   $("#view").innerHTML=`
   <div class="status-tabs mb-[14px]">${tabs.map(t=>`<button class="stab ${filter.status===t.id?"active":""} stab-${t.id}" data-tab="${t.id}">
@@ -415,7 +420,7 @@ function renderInvoices(){
   ${list.map(i=>{const c=custById(i.customerId);const t=calc(i);const st=statusOf(i);const late=daysLate(i);const lf=lastFollowUp(i);const owing=["sent","partial","overdue"].includes(st);
     return `<tr class="${selected.has(i.id)?"row-sel":""}">
     <td><input type="checkbox" class="sel" data-id="${i.id}" ${selected.has(i.id)?"checked":""}></td>
-    <td><button class="btn-ghost p-0 font-semibold" data-open="${i.id}">${esc(i.number)}</button></td>
+    <td><button class="btn-ghost p-0 font-semibold" data-open="${i.id}">${esc(i.number)}${i.kind==="quote"?' <span class="quote-tag">QUOTE</span>':""}</button></td>
     <td>${c?`<button class="btn-ghost p-0 text-left" data-cust="${c.id}" title="Show all invoices for this customer">${esc(c.name)}</button>`:"—"}<div class="text-[12px] text-[#7b889b]">${esc(c?c.area||"":"")}</div></td>
     <td>${i.date}</td><td>${i.due}${owing&&late?`<div class="text-[11.5px] text-[#eb596e] font-semibold">${late} day${late>1?"s":""} late</div>`:""}</td>
     <td class="num-r">${fmt(t.total)}</td><td class="num-r"><strong>${fmt(t.balance)}</strong>${t.paid>0&&t.balance>0?`<div class="text-[11.5px] text-[#7b889b]">paid ${fmt(t.paid)}</div>`:""}</td>
@@ -535,7 +540,7 @@ function openFollowUp(idOrIds){
 function openInvoice(id){
   editingId=id||null;
   const inv=id? JSON.parse(JSON.stringify(state.invoices.find(i=>i.id===id))) : {id:uid(),number:peekNumber(),customerId:state.customers[0]?.id||"",date:today(),due:addDays(today(),7),items:[{productId:"",name:"",qty:1,price:0,vat:true}],discount:0,vatRate:+state.settings.vatRate,payMethods:[],payDetails:"",status:"draft",notes:"",payments:[]};
-  $("#modal-title").textContent=id? "Invoice "+inv.number : "New Invoice";
+  $("#modal-title").textContent=id? docLabel(inv)+" "+inv.number : "New Invoice or Quotation";
   $("#modal").classList.add("open"); $("#modal").classList.remove("hidden");
   renderEditor(inv);
 }
@@ -550,8 +555,15 @@ function renderEditor(inv){
   const methods=[...new Set([...(state.settings.paymentMethods||[]),...inv.payMethods])];
   const payOpts=[...new Set([...(state.settings.paymentMethods||[]),"Cash","Card","Other"])];
   $("#modal-body").innerHTML=`
+  <div class="flex items-center justify-between gap-2 mb-3 flex-wrap">
+    <div class="kind-seg" role="group" aria-label="Document type">
+      <button type="button" class="kind-btn ${inv.kind==="quote"?"":"on"}" id="e-kind-inv">Invoice</button>
+      <button type="button" class="kind-btn ${inv.kind==="quote"?"on":""}" id="e-kind-quote">Quotation</button>
+    </div>
+    <button type="button" class="btn btn-outline btn-sm" id="e-scan" title="Fill the form from a photo or screenshot">Scan document</button>
+  </div>
   <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-    <div><label class="flabel">Invoice number</label><input class="field" id="e-number" value="${esc(inv.number)}"></div>
+    <div><label class="flabel">${inv.kind==="quote"?"Quotation number":"Invoice number"}</label><input class="field" id="e-number" value="${esc(inv.number)}"></div>
     <div><label class="flabel">Status</label><select class="field" id="e-status">${["draft","sent","paid","partial","overdue"].map(s=>`<option ${inv.status===s?"selected":""}>${s}</option>`).join("")}</select></div>
     <div><label class="flabel">Customer</label>
       <div class="flex gap-2"><select class="field" id="e-customer">${custOpts||'<option value="">— No customers yet —</option>'}</select>
@@ -579,6 +591,7 @@ function renderEditor(inv){
     <div class="flex justify-between py-1 text-[13.5px]"><span>Paid</span><span id="t-paid"></span></div>
     <div class="flex justify-between py-1 text-[13.5px]"><span>Balance due</span><strong id="t-bal"></strong></div>
   </div>
+  <div ${inv.kind==="quote"?'style="display:none"':""}>
   <h3 class="text-[14px] font-semibold text-[#3b4859] mt-6 mb-2">Payments received</h3>
   <div id="e-payments">${(inv.payments||[]).map(p=>`<div class="flex gap-2 mb-2 items-center text-[13px] pay-row"><input class="field w-auto" type="date" value="${p.date}" disabled><input class="field" style="width:110px" value="${esc(p.method||"EFT")}" disabled><input class="field" style="width:130px" value="${fmt(p.amount)}" disabled><span class="text-[#7b889b] flex-1">${esc(p.ref||"")}</span><button class="btn-ghost pay-del" style="color:#eb596e" data-pid="${p.id}" title="Remove payment">✕</button></div>`).join("")||'<div class="text-[#7b889b] text-[13px]">No payments recorded yet.</div>'}</div>
   <div class="flex gap-2 flex-wrap mt-2">
@@ -589,10 +602,11 @@ function renderEditor(inv){
     <button class="btn btn-blue btn-sm" id="e-pay-add">Record payment</button>
     <button class="btn btn-outline btn-sm" id="e-pay-full">Pay full balance</button>
   </div>
+  </div>
   <div class="flex gap-2 justify-end mt-6 flex-wrap">
     <button class="btn btn-outline" id="e-wa">Send via WhatsApp</button>
     <button class="btn btn-outline" id="e-pdf">Print / PDF</button>
-    <button class="btn btn-red" id="e-save">Save invoice</button>
+    <button class="btn btn-red" id="e-save">${inv.kind==="quote"?"Save quotation":"Save invoice"}</button>
   </div>`;
   const collect=()=>{ inv.number=$("#e-number").value.trim()||inv.number; inv.status=$("#e-status").value;
     inv.customerId=$("#e-customer").value; inv.date=$("#e-date").value; inv.due=$("#e-due").value; inv.notes=$("#e-notes").value;
@@ -606,6 +620,12 @@ function renderEditor(inv){
     $$("#e-items tr").forEach(tr=>{ tr.querySelector(".it-line").textContent=fmt((+tr.querySelector(".it-qty").value||0)*(+tr.querySelector(".it-price").value||0)); }); };
   /* Single handler assignment — never stacks, discount input never re-created (focus safe). */
   $("#modal-body").oninput=e=>{ if(e.target.closest("#e-items")||e.target.id==="e-discount"||e.target.id==="e-vatrate") refresh(); };
+  const setKind=k=>{ collect(); if((inv.kind==="quote")!==(k==="quote")){ inv.kind=k==="quote"?"quote":"invoice"; inv.number=peekNumber(inv.kind); }
+    $("#modal-title").textContent=editingId? docLabel(inv)+" "+inv.number : "New Invoice or Quotation";
+    renderEditor(inv); };
+  $("#e-kind-inv").onclick=()=>setKind("invoice");
+  $("#e-kind-quote").onclick=()=>setKind("quote");
+  $("#e-scan").onclick=()=>{ collect(); renderScan(inv); };
   $("#e-pm-add").onclick=()=>{ const name=$("#e-pm-new").value.trim(); if(!name) return toast("Type a payment method first.");
     collect(); const st=state.settings; let canon=st.paymentMethods.find(m=>m.toLowerCase()===name.toLowerCase());
     if(!canon){ canon=name; st.paymentMethods.push(name); save(); }
@@ -630,7 +650,7 @@ function renderEditor(inv){
     if(inv.status==="draft") inv.status="sent";
     normalizeStatus(inv);
     /* Payments are saved straight away so they never get lost if the editor is closed. */
-    const stored=persistInvoice(inv); renderEditor(inv); if(stored){ editingId=inv.id; $("#modal-title").textContent="Invoice "+inv.number; render(); }
+    const stored=persistInvoice(inv); renderEditor(inv); if(stored){ editingId=inv.id; $("#modal-title").textContent=docLabel(inv)+" "+inv.number; render(); }
     toast("Payment recorded: "+fmt(amt)+(stored?"":" — save the invoice to keep it")); };
   $("#e-pay-add").onclick=()=>addPayment(+$("#e-pay-amt").value);
   $("#e-pay-full").onclick=()=>{ collect(); const bal=calc(inv).balance; if(bal<=0.005) return toast("Nothing outstanding on this invoice."); addPayment(bal); };
@@ -646,11 +666,11 @@ function renderEditor(inv){
       inv.payments.push({id:uid(),date:today(),amount:Math.round(bal*100)/100,method:$("#e-pay-method").value,ref:"Marked paid"});
     }
     if(!persistInvoice(inv)) return renderEditor(inv);
-    closeModal(); render(); toast("Invoice "+inv.number+" saved."); };
+    closeModal(); render(); toast(docLabel(inv)+" "+inv.number+" saved."); };
   $("#e-pdf").onclick=()=>{ collect(); if(!persistInvoice(inv)) return; editingId=inv.id; render(); printInvoice(inv.id); };
   $("#e-wa").onclick=()=>{ collect(); const c=custById(inv.customerId); const t=calc(inv); const st=state.settings;
     const lines=inv.items.map(i=>`• ${i.name} x${i.qty} — ${fmt(i.qty*i.price)}`).join("\n");
-    const msg=`Hi ${c?c.name:"there"},\n\nInvoice ${inv.number} from ${st.company}\n${lines}\n\nTotal: ${fmt(t.total)}\nPaid: ${fmt(t.paid)}\nBalance due: ${fmt(t.balance)}\nDue date: ${inv.due}${bankText(st)?`\n\nBanking details:\n${bankText(st)}`:""}\n\nThank you for your business!\n${st.company} · ${phones(st)} · ${st.email}`;
+    const msg=`Hi ${c?c.name:"there"},\n\n${docLabel(inv)} ${inv.number} from ${st.company}\n${lines}\n\nTotal: ${fmt(t.total)}\nPaid: ${fmt(t.paid)}\nBalance due: ${fmt(t.balance)}\nDue date: ${inv.due}${bankText(st)?`\n\nBanking details:\n${bankText(st)}`:""}\n\nThank you for your business!\n${st.company} · ${phones(st)} · ${st.email}`;
     window.open(`https://wa.me/${waNumber(c&&c.phone)}?text=${encodeURIComponent(msg)}`,"_blank"); };
   refresh();
 }
@@ -665,7 +685,172 @@ function itemRow(it,idx,prodOpts){
     <td><button class="btn-ghost it-del" style="color:#eb596e" data-idx="${idx}" title="Remove line">✕</button></td></tr>`;
 }
 
+/* ---------- Document scanning (OCR) ---------- */
+/* Scan a photo/screenshot of an invoice, quotation or delivery note and
+   pre-fill the editor. Runs fully in-browser (tesseract.js; the engine is
+   self-hosted in /ocr so no internet is needed at runtime). Nothing is
+   applied to the form until the user verifies the extracted fields. */
+let scanTessP=null, scanPasteHandler=null;
+function loadTesseract(){
+  if(window.Tesseract) return Promise.resolve();
+  if(!scanTessP) scanTessP=new Promise((res,rej)=>{ const s=document.createElement("script");
+    s.src="ocr/tesseract.min.js"; s.onload=res; s.onerror=()=>{ scanTessP=null; rej(new Error("Could not load the OCR engine (ocr/tesseract.min.js).")); };
+    document.head.appendChild(s); });
+  return scanTessP;
+}
+const SCAN_MONTHS="jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec";
+function scanToISO(s){ s=String(s).trim().replace(/\.$/,"");
+  let m=s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);
+  if(m) return m[1]+"-"+m[2].padStart(2,"0")+"-"+m[3].padStart(2,"0");
+  m=s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})$/);          /* SA day-first */
+  if(m){ const y=m[3].length===2?("20"+m[3]):m[3]; return y+"-"+m[2].padStart(2,"0")+"-"+m[1].padStart(2,"0"); }
+  m=s.match(new RegExp("^(\\d{1,2})\\s+("+SCAN_MONTHS+")[a-z]*\\s+(\\d{4})$","i"));
+  if(m){ const mo=["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"].indexOf(m[2].toLowerCase())+1; return m[3]+"-"+String(mo).padStart(2,"0")+"-"+m[1].padStart(2,"0"); }
+  return null; }
+function scanToNum(s){ s=String(s).replace(/[^\d.,]/g,"").trim();
+  if(/,/.test(s)&&/\./.test(s)) s=s.replace(/,/g,"");
+  else if(/,(\d{2})$/.test(s)) s=s.replace(/\./g,"").replace(",",".");
+  else s=s.replace(/,/g,"");
+  return Number(s)||0; }
+function parseDocText(text){
+  const lines=String(text||"").split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+  const out={items:[]};
+  const moneyRe=/(?:R|ZAR|USD|\$|€)?\s?\d[\d ,]*(?:[.,]\d{2})/g;
+  const lastMoney=l=>{ const ms=l.match(moneyRe); return ms?ms[ms.length-1]:null; };
+  const dateRe=new RegExp("(\\d{4}[-/.]\\d{1,2}[-/.]\\d{1,2})|(\\d{1,2}[-/.]\\d{1,2}[-/.]\\d{2,4})|(\\d{1,2}\\s+("+SCAN_MONTHS+")[a-z]*\\.?\\s+\\d{4})","gi");
+  const dates=[]; for(const m of text.matchAll(dateRe)){ const iso=scanToISO(m[0]); if(iso&&!dates.includes(iso)) dates.push(iso); }
+  if(dates.length) out.date=dates[0];
+  if(dates.length>1) out.due=dates[dates.length-1];
+  const nm=text.match(/(?:invoice|quotation|quote|document|doc)\s*(?:no\.?|number|#)?\s*[:#]?\s*([A-Za-z0-9][A-Za-z0-9\-/]{2,})/i);
+  if(nm && !["NO","NUMBER","DATE","TO","FROM","THE"].includes(nm[1].toUpperCase())) out.number=nm[1].toUpperCase();
+  for(const l of lines){ const money=lastMoney(l); if(!money) continue;
+    if(/^(total\s+(due|amount)|amount\s+due|balance\s+due|grand\s+total|total)\b/i.test(l)&&out.total===undefined) out.total=scanToNum(money);
+    else if(/^sub\s?total\b/i.test(l)&&out.subtotal===undefined) out.subtotal=scanToNum(money); }
+  lines.forEach(l=>{ if(out.items.length>=10) return;
+    if(/^(sub\s?total|total|amount|balance|vat|tax|due|date|invoice|quotation|quote|bill|payment|terms|page|thank|billed|description|grand)/i.test(l)) return;
+    const money=lastMoney(l); if(!money) return;
+    const price0=scanToNum(money); if(price0<=0) return;
+    let rest=l.slice(0,l.lastIndexOf(money)).replace(/[\s@=:\-RZ$€]+$/i,"").trimEnd();
+    let qty=null, price=price0, name="";
+    const nx=rest.match(/^(\d+(?:[.,]\d+)?)\s*[xX×]\s+(.*)$/);
+    if(nx){ qty=scanToNum(nx[1]); name=nx[2].split(/@/)[0]; }
+    else{ const pm=[...rest.matchAll(moneyRe)];
+      if(pm.length){ const pmLast=pm[pm.length-1][0]; price=scanToNum(pmLast);
+        rest=rest.slice(0,rest.lastIndexOf(pmLast)).replace(/[\s@=:\-RZ$€]+$/i,"").trimEnd(); }
+      const nums=rest.match(/\d+(?:[.,]\d+)?/g)||[];
+      if(nums.length){ const q=nums[nums.length-1];
+        const qe=q.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+        name=rest.replace(new RegExp("[\\s\\-xX×]*"+qe+"\\s*$"),""); qty=scanToNum(q);
+      } else name=rest; }
+    name=(name||"").replace(/\s+/g," ").replace(/^[\s\-:|]+/,"").replace(/[\s\-:|,]+$/,"").trim();
+    if(!qty||qty<=0) qty=1;
+    if(qty>1&&Math.abs(price*qty-price0)>Math.max(0.01*price0,0.01)) price=Math.round((price0/qty)*100)/100;
+    if(name.length>=3) out.items.push({name:name.slice(0,60),qty,price}); });
+  if(!out.items.length&&out.total>0) out.items.push({name:"Scanned item",qty:1,price:out.total});
+  const ci=lines.findIndex(l=>/^(billed to|bill to|invoice to|client|customer|sold to)\b[:\s]/i.test(l));
+  if(ci>=0){ const same=lines[ci].split(/:(.+)/)[1];
+    const cand=(same&&same.trim().length>=3?same.trim():(lines[ci+1]||"").replace(/^[:\-]+/,"").trim());
+    if(cand&&cand.length>=3) out.customer=cand.slice(0,60); }
+  return out; }
+function matchCustomer(name){ if(!name) return "";
+  const n=String(name).toLowerCase();
+  const exact=state.customers.find(c=>c.name.toLowerCase()===n);
+  if(exact) return exact.id;
+  const part=state.customers.find(c=>c.name.toLowerCase().includes(n)||n.includes(c.name.toLowerCase()));
+  return part?part.id:""; }
+function renderScan(inv){
+  if(scanPasteHandler){ window.removeEventListener("paste",scanPasteHandler); scanPasteHandler=null; }
+  $("#modal-title").textContent="Scan document";
+  $("#modal-body").innerHTML=`
+  <p class="text-[13px] text-[#5a687c] mb-3">Upload, drag or paste (<b>Ctrl+V</b>) a screenshot or photo of an invoice, quotation or delivery note. The text is read in your browser — and nothing is applied until you verify it below.</p>
+  <div id="sc-stage">
+    <div class="scan-drop" id="sc-drop" role="button" tabindex="0" aria-label="Choose an image to scan">
+      <div class="font-semibold">Drop an image here or click to browse</div>
+      <div class="text-[12px] mt-1">Screenshots work great — clear, straight-on, good lighting.</div>
+    </div>
+    <input type="file" id="sc-file" accept="image/*" class="hidden">
+  </div>
+  <div id="sc-work" class="hidden">
+    <img class="scan-preview" id="sc-img" alt="Document to scan">
+    <div class="scan-bar"><div id="sc-bar" style="width:0%"></div></div>
+    <p class="text-[12px] text-[#7b889b] text-center" id="sc-status">Ready to scan.</p>
+    <div class="flex justify-end gap-2 mt-2"><button class="btn btn-outline btn-sm" id="sc-again">Choose another image</button>
+    <button class="btn btn-blue btn-sm" id="sc-run">Extract details</button></div>
+  </div>
+  <div id="sc-fields" class="hidden"></div>
+  <div class="flex justify-start mt-4"><button class="btn btn-outline" id="sc-back">← Back to ${docLabel(inv).toLowerCase()}</button></div>`;
+  const stage=$("#sc-stage"), work=$("#sc-work"), fields=$("#sc-fields");
+  let imgData=null;
+  const readFile=f=>{ if(!f||!/^image\//.test(f.type)){ toast("Choose an image (PNG, JPG or screenshot)."); return; }
+    const fr=new FileReader(); fr.onload=()=>{ imgData=fr.result; $("#sc-img").src=imgData;
+      stage.classList.add("hidden"); work.classList.remove("hidden"); fields.classList.add("hidden"); fields.innerHTML="";
+      $("#sc-bar").style.width="0%"; $("#sc-status").textContent="Ready to scan."; };
+    fr.readAsDataURL(f); };
+  $("#sc-drop").onclick=()=>$("#sc-file").click();
+  $("#sc-drop").onkeydown=e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); $("#sc-file").click(); } };
+  $("#sc-file").onchange=e=>readFile(e.target.files[0]);
+  $("#sc-drop").ondragover=e=>{ e.preventDefault(); $("#sc-drop").classList.add("drag"); };
+  $("#sc-drop").ondragleave=()=>$("#sc-drop").classList.remove("drag");
+  $("#sc-drop").ondrop=e=>{ e.preventDefault(); $("#sc-drop").classList.remove("drag"); readFile(e.dataTransfer.files[0]); };
+  scanPasteHandler=e=>{ if(!$("#sc-work")){ window.removeEventListener("paste",scanPasteHandler); scanPasteHandler=null; return; }
+    const f=[...(e.clipboardData?.files||[])][0]; if(f) readFile(f); };
+  window.addEventListener("paste",scanPasteHandler);
+  $("#sc-again").onclick=()=>$("#sc-file").click();
+  const back=()=>{ if(scanPasteHandler){ window.removeEventListener("paste",scanPasteHandler); scanPasteHandler=null; }
+    $("#modal-title").textContent=editingId? docLabel(inv)+" "+inv.number : "New Invoice or Quotation";
+    renderEditor(inv); };
+  $("#sc-back").onclick=back;
+  $("#sc-run").onclick=async()=>{
+    if(!imgData) return toast("Add an image first — upload, drag or paste a screenshot.");
+    $("#sc-run").disabled=true; $("#sc-bar").style.width="8%"; $("#sc-status").textContent="Loading the OCR engine…";
+    try{
+      await loadTesseract();
+      const worker=await window.Tesseract.createWorker("eng",1,{workerPath:"ocr/worker.min.js",corePath:"ocr/",langPath:"ocr/lang",gzip:true,
+        logger:m=>{ if(m.status==="recognizing text"){ $("#sc-bar").style.width=Math.round(8+(m.progress||0)*92)+"%"; $("#sc-status").textContent="Reading the document… "+Math.round((m.progress||0)*100)+"%"; } }});
+      const {data}=await worker.recognize(imgData);
+      await worker.terminate();
+      const parsed=parseDocText(data?.text||"");
+      const found=(parsed.items?.length?1:0)+(parsed.customer?1:0)+(parsed.number?1:0)+(parsed.date?1:0);
+      if(!found) throw new Error("No obvious details found — try a sharper, larger screenshot, or fill the form manually.");
+      drawFields(parsed);
+      $("#sc-status").textContent="Verify the extracted details, untick anything wrong, then apply.";
+      $("#sc-run").disabled=false;
+    }catch(e){ $("#sc-run").disabled=false; $("#sc-bar").style.width="0%"; $("#sc-status").textContent=""; toast(e?.message||"Could not run the scanner. You can fill the form manually."); }
+  };
+  const drawFields=p=>{
+    const custId=matchCustomer(p.customer);
+    let rows=`
+    <div class="scan-field"><input type="checkbox" id="sc-c-cust" ${custId?"checked":""}><label>Customer</label>
+      ${custId?`<select class="field" id="sc-cust">${state.customers.map(c=>`<option value="${c.id}" ${custId===c.id?"selected":""}>${esc(c.name)}</option>`).join("")}</select>`
+        :`<span class="text-[12px] text-[#7b889b]">${p.customer?esc(p.customer)+" — no matching customer, pick one on the form":"not found on the document"}</span>`}</div>
+    <div class="scan-field"><input type="checkbox" id="sc-c-num" ${p.number?"checked":""}><label>Doc number</label><input class="field" id="sc-num" value="${esc(p.number||"")}"></div>
+    <div class="scan-field"><input type="checkbox" id="sc-c-date" ${p.date?"checked":""}><label>Issue date</label><input type="date" class="field" id="sc-date" value="${p.date||""}"></div>
+    <div class="scan-field"><input type="checkbox" id="sc-c-due" ${p.due?"checked":""}><label>${inv.kind==="quote"?"Valid until":"Due date"}</label><input type="date" class="field" id="sc-due" value="${p.due||""}"></div>`;
+    (p.items||[]).forEach((it,i)=>{ rows+=`
+    <div class="scan-field"><input type="checkbox" class="sc-c-item" checked><label>Line ${i+1}</label>
+      <input class="field" style="flex:2" data-si-name="${i}" value="${esc(it.name)}" placeholder="Description">
+      <input class="field" style="width:74px" type="number" min="0" step="any" data-si-qty="${i}" value="${it.qty}" placeholder="Qty">
+      <input class="field" style="width:104px" type="number" min="0" step="0.01" data-si-price="${i}" value="${it.price}" placeholder="Price"></div>`; });
+    fields.innerHTML=rows+`<div class="flex justify-end mt-3"><button class="btn btn-red" id="sc-apply">Apply verified details</button></div>`;
+    fields.classList.remove("hidden"); work.classList.add("hidden");
+    $("#sc-apply").onclick=()=>{
+      if($("#sc-c-cust").checked&&$("#sc-cust")) inv.customerId=$("#sc-cust").value;
+      if($("#sc-c-num").checked&&$("#sc-num").value.trim()) inv.number=$("#sc-num").value.trim();
+      if($("#sc-c-date").checked&&$("#sc-date").value) inv.date=$("#sc-date").value;
+      if($("#sc-c-due").checked&&$("#sc-due").value) inv.due=$("#sc-due").value;
+      if($$(".sc-c-item").some(c=>c.checked)){
+        const items=(p.items||[]).map((it,i)=>({productId:"",name:String($('[data-si-name="'+i+'"]')?.value??it.name).trim(),
+          qty:+($('[data-si-qty="'+i+'"]')?.value??it.qty)||0, price:+($('[data-si-price="'+i+'"]')?.value??it.price)||0, vat:true}));
+        inv.items=items.filter(it=>it.name&&it.qty>0);
+        if(!inv.items.length) inv.items=[{productId:"",name:"",qty:1,price:0,vat:true}];
+      }
+      back(); toast("Scanned details applied — please verify them on the form.");
+    };
+  };
+}
+
 /* ---------- Print / PDF invoice ---------- */
+
 /* Branded invoice layout (PGD invoice-book structure). Used for print/PDF and on-screen preview. */
 function invoiceHTML(inv,custOverride){
   const c=custOverride||custById(inv.customerId)||{}; const t=calc(inv); const st=statusOf(inv); const s=state.settings;
@@ -680,7 +865,7 @@ function invoiceHTML(inv,custOverride){
       <div class="inv-brand"><img src="logo.png?v=3" alt="${esc(s.company)}">${s.tagline?`<div class="inv-tag">${esc(s.tagline)}</div>`:""}</div>
       <div class="inv-co"><div class="inv-co-name">${esc(s.company)}</div>${esc(s.address).replace(/\n/g,"<br>")}
         ${contactLine(s)?`<br>${esc(contactLine(s))}`:""}${emails.length?`<br>Email: ${emails.map(esc).join(" · ")}`:""}${s.website?`<br>Website: ${esc(s.website)}`:""}</div>
-      <div class="inv-no"><div class="inv-title">INVOICE</div><div class="inv-n"><span>N°</span> ${esc(inv.number)}</div>
+      <div class="inv-no"><div class="inv-title">${inv.kind==="quote"?"QUOTATION":"INVOICE"}</div><div class="inv-n"><span>N°</span> ${esc(inv.number)}</div>
         ${st==="paid"?'<span class="paid-stamp">PAID</span>':""}</div>
     </div>
     ${reg?`<div class="inv-reg">${reg}</div>`:""}
@@ -721,7 +906,7 @@ function previewInvoice(){
   const s=state.settings;
   const inv=latest||{id:"sample",number:peekNumber(),date:today(),due:addDays(today(),7),discount:0,vatRate:+s.vatRate,status:"draft",notes:"",payments:[],
     payMethods:s.paymentMethods.slice(0,1),payDetails:"",items:(state.products.length?state.products.slice(0,2):[{name:"9kg LP Gas",price:0,vat:true}]).map(p=>({name:p.name,qty:1,price:p.price,vat:p.vat}))};
-  $("#modal-title").textContent=latest?`Invoice preview · ${inv.number}`:"Invoice preview (sample)"; $("#modal").classList.add("open"); $("#modal").classList.remove("hidden");
+  $("#modal-title").textContent=latest?`${docLabel(inv)} preview · ${inv.number}`:"Invoice preview (sample)"; $("#modal").classList.add("open"); $("#modal").classList.remove("hidden");
   $("#modal-body").innerHTML=`<div class="inv-preview">${invoiceHTML(inv,latest?null:{name:"Customer name",phone:"Customer phone",address:"Customer address"})}</div>
     <div class="flex justify-end gap-2 mt-4"><button class="btn btn-outline" id="pv-close">Close</button>${latest?`<button class="btn btn-red" id="pv-print">Print / PDF</button>`:""}</div>`;
   $("#pv-close").onclick=closeModal; if(latest) $("#pv-print").onclick=()=>printInvoice(latest.id);

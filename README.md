@@ -1,1 +1,71 @@
-# pgd-invoice
+# Visionaries Water — Invoice System
+
+A complete invoice system for **Visionaries Water (Pty) Ltd**, a water reseller:
+it buys water from well-known, trusted supply companies (suppliers) and invoices
+clients for all the water sold on to them.
+
+> Originally cloned from `pgd-invoice` (which contained no application code — only a
+> README) and built out as a full, working system rebranded for the water business.
+
+## How the business works in the system
+
+```
+💧 Buy water from trusted suppliers   (Suppliers → Purchases)
+   → 🚚 Store & distribute            (stock = bought − sold)
+   → 🧾 Invoice clients for water sold (Invoices)
+   → 💰 Get paid                       (Payments)
+```
+
+## Features
+
+- **Dashboard** — total invoiced, collected, outstanding/overdue, water purchase
+  cost, gross margin, revenue trend, water stock position, needs-attention list.
+- **Invoices** — create/edit/duplicate/delete, water line items (bulk water per kL,
+  tanker delivery, 20L refills, bottled cases…), discount, VAT (15%), delivery fee,
+  statuses (draft → sent → paid / overdue / cancelled, auto-overdue), printable
+  invoice document (Print / Save as PDF), record payments, CSV export.
+- **Clients** — who you sell water to, with outstanding balances.
+- **Suppliers** — trusted water supply companies you buy from (Rand Water,
+  Joburg Water, eThekwini, City of Cape Town, City of Tshwane, AquaPure SA,
+  PureFlow Distributors pre-seeded), with rates, spend and volume bought.
+- **Purchases** — record water bought from suppliers (volume kL, cost/kL, delivery);
+  received purchases build stock. Stock = bought − sold, with low-stock alerts.
+- **Payments** — payments received per invoice, with methods & references; balances
+  update automatically.
+- **Reports** — revenue trend, top clients, supplier spend, outstanding aging,
+  client statement summary, CSV export, print.
+- **Settings** — company profile & bank details printed on invoices, VAT rate,
+  currency, invoice prefix, payment terms, delivery fee.
+- **Login** — simple sign-in gate (demo: any credentials work).
+
+Data persists in the browser via `localStorage`. A matching production schema is in
+[`supabase/schema.sql`](supabase/schema.sql).
+
+## Run locally
+
+```bash
+npm install
+npm run dev      # http://localhost:5173
+```
+
+## Build / deploy
+
+```bash
+npm run build    # outputs dist/ — deploy to Vercel/Netlify as a static site
+```
+
+## Project structure
+
+```
+src/
+  App.jsx                  — shell, login, navigation
+  index.css                — water-themed design system + print styles
+  lib/
+    store.jsx              — data layer (localStorage + derived totals/stock)
+    seed.js                — demo suppliers, clients, invoices, purchases
+    utils.js               — money/date formatting, invoice maths, CSV export
+  components/ui.jsx        — logo, modal, toasts, charts, pills
+  pages/                   — Dashboard, Invoices, InvoiceForm, Clients,
+                             Suppliers, Purchases, Payments, Reports, Settings
+supabase/schema.sql        — Postgres schema for production
+```

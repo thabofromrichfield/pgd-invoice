@@ -1,0 +1,51 @@
+import React, { useState } from 'react';
+import { useStore } from '../lib/store.jsx';
+import { Confirm, toast } from '../components/ui.jsx';
+
+export default function Settings() {
+  const { db, saveSettings, resetData } = useStore();
+  const [f, setF] = useState(db.settings);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
+
+  const save = () => { saveSettings(f); toast('Settings saved'); };
+
+  return (
+    <div>
+      <div className="card" style={{ marginBottom: 16 }}>
+        <h3>Company profile — appears on every invoice</h3>
+        <div className="form-grid">
+          <div className="field"><label>Company name</label><input className="input" value={f.companyName} onChange={(e) => set('companyName', e.target.value)} /></div>
+          <div className="field"><label>Tagline</label><input className="input" value={f.tagline} onChange={(e) => set('tagline', e.target.value)} /></div>
+          <div className="field"><label>Registration no.</label><input className="input" value={f.regNo} onChange={(e) => set('regNo', e.target.value)} /></div>
+          <div className="field"><label>VAT no.</label><input className="input" value={f.vatNo} onChange={(e) => set('vatNo', e.target.value)} /></div>
+          <div className="field"><label>Phone</label><input className="input" value={f.phone} onChange={(e) => set('phone', e.target.value)} /></div>
+          <div className="field"><label>Email</label><input className="input" value={f.email} onChange={(e) => set('email', e.target.value)} /></div>
+          <div className="field"><label>Website</label><input className="input" value={f.website} onChange={(e) => set('website', e.target.value)} /></div>
+        </div>
+        <div className="field"><label>Address</label><input className="input" value={f.address} onChange={(e) => set('address', e.target.value)} /></div>
+        <div className="field"><label>Bank details (printed on invoices)</label><input className="input" value={f.bankAccount} onChange={(e) => set('bankAccount', e.target.value)} /></div>
+        <div className="field"><label>Bank name</label><input className="input" value={f.bankName} onChange={(e) => set('bankName', e.target.value)} /></div>
+      </div>
+
+      <div className="card" style={{ marginBottom: 16 }}>
+        <h3>Invoice defaults</h3>
+        <div className="form-grid">
+          <div className="field"><label>VAT rate %</label><input type="number" min="0" step="0.5" className="input" value={f.vatRate} onChange={(e) => set('vatRate', Number(e.target.value))} /></div>
+          <div className="field"><label>Currency symbol</label><input className="input" value={f.currency} onChange={(e) => set('currency', e.target.value)} /></div>
+          <div className="field"><label>Invoice prefix</label><input className="input" value={f.invoicePrefix} onChange={(e) => set('invoicePrefix', e.target.value)} /></div>
+          <div className="field"><label>Payment terms (days)</label><input type="number" min="0" className="input" value={f.paymentTermsDays} onChange={(e) => set('paymentTermsDays', Number(e.target.value))} /></div>
+          <div className="field"><label>Default delivery fee</label><input type="number" min="0" step="0.01" className="input" value={f.defaultDeliveryFee} onChange={(e) => set('defaultDeliveryFee', Number(e.target.value))} /></div>
+        </div>
+        <button className="btn primary" onClick={save}>Save settings</button>
+      </div>
+
+      <div className="card">
+        <h3>Data</h3>
+        <p className="small muted">All data is stored in this browser (localStorage). A production-ready Supabase schema is included in <code>supabase/schema.sql</code> for when you connect a database.</p>
+        <button className="btn danger" onClick={() => setConfirmReset(true)}>Reset all data to demo seed</button>
+      </div>
+      {confirmReset && <Confirm message="Reset ALL data (clients, invoices, purchases, payments) back to the demo seed?" onNo={() => setConfirmReset(false)} onYes={() => { resetData(); setConfirmReset(false); toast('Data reset to demo seed'); }} />}
+    </div>
+  );
+}

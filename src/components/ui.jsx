@@ -40,6 +40,11 @@ const ICONS = {
   printer: <><polyline points="6 9 6 2 18 2 18 9" /><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><rect x="6" y="14" width="12" height="8" /></>,
   mail: <><rect x="2" y="4" width="20" height="16" rx="2" /><polyline points="22 6 12 13 2 6" /></>,
   arrow: <><line x1="5" y1="12" x2="19" y2="12" /><polyline points="12 5 19 12 12 19" /></>,
+  chevron: <polyline points="9 6 15 12 9 18" />,
+  more: <><circle cx="5" cy="12" r="1.3" fill="currentColor" /><circle cx="12" cy="12" r="1.3" fill="currentColor" /><circle cx="19" cy="12" r="1.3" fill="currentColor" /></>,
+  copy: <><rect x="9" y="9" width="12" height="12" rx="2.5" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></>,
+  wallet: <><path d="M20 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-2" /><path d="M22 11h-5a2 2 0 0 0 0 4h5z" /></>,
+  refresh: <><polyline points="21 4 21 10 15 10" /><path d="M20.5 15a8.5 8.5 0 1 1-2-8.9L21 10" /></>,
 };
 export function Icon({ name, size = 16, stroke = 2, className = '' }) {
   return (
@@ -288,6 +293,52 @@ export function useClickOutside(onOutside) {
   }, [onOutside]);
   return ref;
 }
+
+/* ── "More" overflow menu (secondary actions) ── */
+export function MoreMenu({ items, label = 'More' }) {
+  const [open, setOpen] = useState(false);
+  const ref = useClickOutside(() => setOpen(false));
+  const list = items.filter(Boolean);
+  if (!list.length) return null;
+  return (
+    <div className="more-menu" ref={ref}>
+      <button type="button" className={`ab-btn ${open ? 'on' : ''}`} onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open}>
+        <Icon name="more" size={16} /><span>{label}</span>
+      </button>
+      {open && (
+        <div className="more-panel" role="menu">
+          {list.map((it, i) => it.divider
+            ? <div key={i} className="more-div" />
+            : <button key={i} role="menuitem" className={`more-item ${it.danger ? 'danger' : ''}`} onClick={() => { setOpen(false); it.onClick(); }}>
+                <Icon name={it.icon || 'arrow'} size={15} /><span>{it.label}</span>
+              </button>)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ── detail action bar: back · title area · primary actions · more ── */
+export function ActionBar({ onBack, children, more }) {
+  return (
+    <div className="action-bar no-print">
+      {onBack && <button type="button" className="ab-back" onClick={onBack} aria-label="Back" title="Back"><Icon name="back" size={16} /></button>}
+      <div className="ab-group">{children}</div>
+      {more && <MoreMenu items={more} />}
+    </div>
+  );
+}
+export function AbBtn({ icon, children, onClick, primary }) {
+  return <button type="button" className={`ab-btn ${primary ? 'primary' : ''}`} onClick={onClick}>{icon && <Icon name={icon} size={15} />}<span>{children}</span></button>;
+}
+
+/* ── clickable table row helper ── */
+export const rowLink = (onOpen) => ({
+  className: 'row-link', tabIndex: 0, role: 'button',
+  onClick: (e) => { if (e.target.closest('input,button,a,select,label,.sel-cell')) return; onOpen(); },
+  onKeyDown: (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); onOpen(); } },
+});
+export function RowChev() { return <td className="chev-cell" aria-hidden="true"><Icon name="chevron" size={16} /></td>; }
 
 /* ── modal (Esc closes) ── */
 export function Modal({ title, onClose, children, wide }) {

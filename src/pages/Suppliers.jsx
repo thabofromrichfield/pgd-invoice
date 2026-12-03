@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../lib/store.jsx';
 import { fmtMoney, fmtDate, fmtNum, uid } from '../lib/utils.js';
-import { Modal, Confirm, Empty, Pagination, Pill, toast, Icon } from '../components/ui.jsx';
+import { Modal, Confirm, Empty, Pagination, Pill, toast, Icon, ActionBar, AbBtn, rowLink, RowChev } from '../components/ui.jsx';
 
 export default function Suppliers() {
   const { db, add, update, remove } = useStore();
@@ -34,27 +34,23 @@ export default function Suppliers() {
         <button className="btn primary" onClick={() => setForm({ name: '', type: 'Bulk Water Utility', contact: '', email: '', phone: '', address: '', ratePerKL: '', accountNo: '', notes: '' })}>+ New supplier</button>
       </div>
       <div className="card"><div className="table-wrap"><table>
-        <thead><tr><th>Supplier</th><th>Type</th><th>Contact</th><th className="num">Rate / kL</th><th className="num">Bought</th><th className="num">Spend</th><th className="num">Actions</th></tr></thead>
+        <thead><tr><th>Supplier</th><th>Type</th><th>Contact</th><th className="num">Rate / kL</th><th className="num">Bought</th><th className="num">Spend</th><th className="chev-cell" aria-label="Open" /></tr></thead>
         <tbody>{pageRows.map((s) => (
-          <tr key={s.id}>
-            <td><button className="link bold" onClick={() => setDetail(s)}>{s.name}</button><div className="small muted">{s.address} · {s.accountNo}</div></td>
+          <tr key={s.id} {...rowLink(() => setDetail(s))} aria-label={`Open ${s.name}`}>
+            <td><span className="row-title">{s.name}</span><div className="small muted">{s.address} · {s.accountNo}</div></td>
             <td>{s.type}</td>
             <td><div>{s.contact}</div><div className="small muted">{s.email}<br />{s.phone}</div></td>
             <td className="num">{fmtMoney(s.ratePerKL, cur)}</td>
             <td className="num">{fmtNum(volumeOf(s.id))} kL</td>
             <td className="num">{fmtMoney(spendOf(s.id), cur)}</td>
-            <td><div className="row-actions">
-              <button className="act-btn" title="View" aria-label="View" onClick={() => setDetail(s)}><Icon name="eye" size={15} /></button>
-              <button className="act-btn" title="Edit" aria-label="Edit" onClick={() => setForm(s)}><Icon name="edit" size={15} /></button>
-              <button className="act-btn danger" title="Delete" aria-label="Delete" onClick={() => setDel(s)}><Icon name="trash" size={15} /></button>
-            </div></td>
+            <RowChev />
           </tr>
         ))}</tbody>
       </table>{rows.length === 0 && <Empty icon="🏭" title="No suppliers yet" hint="Add the water supply companies you buy water from." />}</div>
       <Pagination page={page} pageSize={pageSize} total={rows.length} onPage={setPage} onPageSize={setPageSize} />
       </div>
 
-      {detail && <SupplierDetail supplier={detail} onClose={() => setDetail(null)} onEdit={() => { setForm(detail); setDetail(null); }} />}
+      {detail && <SupplierDetail supplier={detail} onClose={() => setDetail(null)} onEdit={() => { setForm(detail); setDetail(null); }} onDelete={() => { setDel(detail); setDetail(null); }} />}
       {form && <SupplierForm initial={form} onClose={() => setForm(null)} onSave={(data) => {
         if (form.id) { update('suppliers', form.id, data); toast('Supplier updated'); }
         else { add('suppliers', { ...data, id: uid() }); toast('Supplier added'); }
@@ -66,7 +62,7 @@ export default function Suppliers() {
 }
 
 /* ── supplier detail + purchase history ── */
-function SupplierDetail({ supplier, onClose, onEdit }) {
+function SupplierDetail({ supplier, onClose, onEdit, onDelete }) {
   const { db } = useStore();
   const cur = db.settings.currency;
   const purs = [...db.purchases].filter((p) => p.supplierId === supplier.id).sort((a, b) => b.date.localeCompare(a.date));
@@ -75,10 +71,9 @@ function SupplierDetail({ supplier, onClose, onEdit }) {
 
   return (
     <Modal title={supplier.name} onClose={onClose} wide>
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
-        <button className="btn small" onClick={onClose}>← Back</button>
-        <button className="btn small" onClick={onEdit}>Edit supplier</button>
-      </div>
+      <ActionBar onBack={onClose} more={[{ icon: 'trash', label: 'Delete supplier', danger: true, onClick: onDelete }]}>
+        <AbBtn icon="edit" primary onClick={onEdit}>Edit supplier</AbBtn>
+      </ActionBar>
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', marginBottom: 14 }}>
         <div className="card kpi"><div className="label">Rate / kL</div><div className="value" style={{ fontSize: 20 }}>{fmtMoney(supplier.ratePerKL, cur)}</div></div>
         <div className="card kpi"><div className="label">Volume bought</div><div className="value" style={{ fontSize: 20 }}>{fmtNum(volume)} kL</div></div>

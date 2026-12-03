@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../lib/store.jsx';
 import { fmtMoney, fmtDate, calcInvoice, downloadCSV, PAY_METHODS, todayISO, uid, timeAgo } from '../lib/utils.js';
-import { Modal, Confirm, Pill, Empty, Pagination, SortTh, toast, Icon } from '../components/ui.jsx';
+import { Modal, Confirm, Pill, Empty, Pagination, SortTh, toast, Icon, ActionBar, AbBtn, rowLink, RowChev } from '../components/ui.jsx';
 
 export default function Invoices({ focusId, initialFilter, openInvoiceForm }) {
   const { db, add, update, remove, clientById, invoiceTotal, invoicePaid, invoiceBalance, displayStatus, logActivity } = useStore();
@@ -115,24 +115,19 @@ export default function Invoices({ focusId, initialFilter, openInvoiceForm }) {
             <SortTh label="Total" k="total" sort={sort} onSort={onSort} num />
             <SortTh label="Balance" k="balance" sort={sort} onSort={onSort} num />
             <SortTh label="Status" k="status" sort={sort} onSort={onSort} />
-            <th className="num">Actions</th>
+            <th className="chev-cell" aria-label="Open" />
           </tr></thead>
           <tbody>
             {pageRows.map((i) => (
-              <tr key={i.id}>
-                <td><input type="checkbox" checked={selected.has(i.id)} onChange={() => toggleSel(i.id)} aria-label={`Select ${i.number}`} /></td>
-                <td><button className="link" onClick={() => setViewId(i.id)}>{i.number}</button></td>
-                <td>{clientById(i.clientId)?.name || '—'}</td>
+              <tr key={i.id} {...rowLink(() => setViewId(i.id))} aria-label={`Open invoice ${i.number}`} data-sel={selected.has(i.id) || undefined}>
+                <td className="sel-cell"><input type="checkbox" checked={selected.has(i.id)} onChange={() => toggleSel(i.id)} aria-label={`Select ${i.number}`} /></td>
+                <td><span className="row-title">{i.number}</span></td>
+                <td><span className="row-client"><span className="row-av">{(clientById(i.clientId)?.name || '?').split(' ').filter((w) => /^[A-Za-z]/.test(w)).map((w) => w[0]).slice(0, 2).join('')}</span>{clientById(i.clientId)?.name || '—'}</span></td>
                 <td>{fmtDate(i.issueDate)}</td><td>{fmtDate(i.dueDate)}</td>
                 <td className="num">{fmtMoney(invoiceTotal(i), cur)}</td>
                 <td className="num">{fmtMoney(invoiceBalance(i), cur)}</td>
                 <td><Pill status={displayStatus(i)} /></td>
-                <td><div className="row-actions">
-                  <button className="act-btn" title="View" aria-label="View" onClick={() => setViewId(i.id)}><Icon name="eye" size={15} /></button>
-                  <button className="act-btn" title="Edit" aria-label="Edit" onClick={() => openInvoiceForm(i)}><Icon name="edit" size={15} /></button>
-                  {invoiceBalance(i) > 0 && i.status !== 'cancelled' && <button className="btn small primary" onClick={() => setPayFor(i)}>Pay</button>}
-                  <button className="act-btn danger" title="Delete" aria-label="Delete" onClick={() => setConfirmDel(i)}><Icon name="trash" size={15} /></button>
-                </div></td>
+                <RowChev />
               </tr>
             ))}
           </tbody>
@@ -142,7 +137,7 @@ export default function Invoices({ focusId, initialFilter, openInvoiceForm }) {
         <Pagination page={page} pageSize={pageSize} total={rows.length} onPage={setPage} onPageSize={setPageSize} />
       </div>
 
-      {view && <InvoiceView inv={view} onClose={() => setViewId(null)} onEdit={() => openInvoiceForm(view)} onPay={() => setPayFor(view)} onDuplicate={() => duplicate(view)} onStatus={(s) => { update('invoices', view.id, { status: s }); toast(`Invoice ${view.number} marked ${s}`); }} />}
+      {view && <InvoiceView inv={view} onClose={() => setViewId(null)} onEdit={() => openInvoiceForm(view)} onPay={() => setPayFor(view)} onDuplicate={() => duplicate(view)} onStatus={(s) => { update('invoices', view.id, { status: s }); toast(`Invoice ${view.number} marked ${s}`); }} onDelete={() => setConfirmDel(view)} />}
       {payFor && <PaymentModal inv={payFor} onClose={() => setPayFor(null)} />}
       {confirmDel && <Confirm message={`Delete invoice ${confirmDel.number}? This cannot be undone.`} onNo={() => setConfirmDel(null)} onYes={() => { remove('invoices', confirmDel.id); setConfirmDel(null); toast('Invoice deleted'); }} />}
     </div>
@@ -150,7 +145,7 @@ export default function Invoices({ focusId, initialFilter, openInvoiceForm }) {
 }
 
 /* ── printable invoice document ── */
-function InvoiceView({ inv, onClose, onEdit, onPay, onDuplicate, onStatus }) {
+function InvoiceView({ inv, onClose, onEdit, onPay, onDuplicate, onStatus, onDelete }) {
   const { db, clientById, invoicePaid, invoiceBalance, displayStatus, logActivity } = useStore();
   const s = db.settings, cur = s.currency;
   const client = clientById(inv.clientId);
@@ -175,19 +170,21 @@ function InvoiceView({ inv, onClose, onEdit, onPay, onDuplicate, onStatus }) {
 
   return (
     <Modal title={`Invoice ${inv.number}`} onClose={onClose} wide>
-      <div className="no-print" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
-        <button className="btn small" onClick={onClose}>← Back</button>
-        <button className="btn small primary" onClick={() => window.print()}><Icon name="printer" size={14} /> Print / Save PDF</button>
-        <button className="btn small" onClick={emailInvoice}><Icon name="mail" size={14} /> Email invoice</button>
-        <button className="btn small" onClick={copySummary}>Copy summary</button>
-        <button className="btn small" onClick={onEdit}>Edit</button>
-        <button className="btn small" onClick={onDuplicate}>Duplicate</button>
-        {balance > 0 && inv.status !== 'cancelled' && <button className="btn small" onClick={onPay}>Record payment</button>}
-        {st === 'overdue' && <button className="btn small" onClick={() => { logActivity('invoice', `Payment reminder sent for invoice ${inv.number}`); toast('Reminder logged'); }}>Log reminder</button>}
-        {st === 'draft' && <button className="btn small" onClick={() => onStatus('sent')}>Mark as sent</button>}
-        {st === 'sent' && <button className="btn small" onClick={() => onStatus('cancelled')}>Cancel invoice</button>}
-        {st === 'cancelled' && <button className="btn small" onClick={() => onStatus('draft')}>Restore to draft</button>}
-      </div>
+      <ActionBar onBack={onClose} more={[
+        { icon: 'mail', label: 'Email invoice', onClick: emailInvoice },
+        { icon: 'copy', label: 'Copy summary', onClick: copySummary },
+        { icon: 'plus', label: 'Duplicate', onClick: onDuplicate },
+        st === 'overdue' && { icon: 'bell', label: 'Log payment reminder', onClick: () => { logActivity('invoice', `Payment reminder sent for invoice ${inv.number}`); toast('Reminder logged'); } },
+        st === 'draft' && { icon: 'send', label: 'Mark as sent', onClick: () => onStatus('sent') },
+        st === 'sent' && { icon: 'x', label: 'Cancel invoice', onClick: () => onStatus('cancelled') },
+        st === 'cancelled' && { icon: 'refresh', label: 'Restore to draft', onClick: () => onStatus('draft') },
+        { divider: true },
+        { icon: 'trash', label: 'Delete invoice', danger: true, onClick: onDelete },
+      ]}>
+        {balance > 0 && inv.status !== 'cancelled' && <AbBtn icon="wallet" primary onClick={onPay}>Record payment</AbBtn>}
+        <AbBtn icon="edit" onClick={onEdit}>Edit</AbBtn>
+        <AbBtn icon="printer" onClick={() => window.print()}>Print / PDF</AbBtn>
+      </ActionBar>
 
       <div className="invoice-doc">
         <div className="head">

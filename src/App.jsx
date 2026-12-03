@@ -182,7 +182,10 @@ function Login({ onLogin }) {
       <div className="dot-matrix-tl" aria-hidden="true" />
       <div className="dot-matrix-br" aria-hidden="true" />
       <form className="login-card" onSubmit={submit} noValidate>
-        <DropLogo size={150} full />
+        <div className="login-brand">
+          <div className="login-tile"><img src="/logo-tile.png" alt="Visionaries" width="428" height="428" decoding="async" /></div>
+          <div className="login-word" aria-hidden="true">VISIONARIES</div>
+        </div>
         <h1>Welcome back</h1>
         <div className="tag">Sign in to your Visionaries invoicing workspace</div>
         <div className="field"><label>Full name</label><input className="input" value={name} onChange={(e) => setName(e.target.value)} /></div>

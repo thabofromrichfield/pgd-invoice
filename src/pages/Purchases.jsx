@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../lib/store.jsx';
 import { fmtMoney, fmtDate, fmtNum, downloadCSV, todayISO, uid } from '../lib/utils.js';
-import { Modal, Confirm, Pill, Empty, Pagination, SortTh, toast, Icon } from '../components/ui.jsx';
+import { Modal, Confirm, Pill, Empty, Pagination, SortTh, toast, Icon, rowLink, RowChev } from '../components/ui.jsx';
 
 export default function Purchases() {
   const { db, add, update, remove, supplierById, stock } = useStore();
@@ -74,29 +74,25 @@ export default function Purchases() {
           <SortTh label="Volume" k="volume" sort={sort} onSort={onSort} num />
           <th className="num">Cost / kL</th>
           <SortTh label="Total cost" k="total" sort={sort} onSort={onSort} num />
-          <th>Status</th><th className="num">Actions</th>
+          <th>Status</th><th className="chev-cell" aria-label="Open" />
         </tr></thead>
         <tbody>{pageRows.map((p) => (
-          <tr key={p.id}>
-            <td>{fmtDate(p.date)}<div className="small muted">{p.ref}</div></td>
+          <tr key={p.id} {...rowLink(() => setForm(p))} aria-label={`Open purchase ${p.ref || ""}`}>
+            <td><span className="row-title">{fmtDate(p.date)}</span><div className="small muted">{p.ref}</div></td>
             <td>{supplierById(p.supplierId)?.name || '—'}</td>
             <td>{p.product}</td>
             <td className="num">{fmtNum(p.volumeKL)} kL</td>
             <td className="num">{fmtMoney(p.costPerKL, cur)}</td>
             <td className="num bold">{fmtMoney(totalOf(p), cur)}</td>
             <td><Pill status={p.status} /></td>
-            <td><div className="row-actions">
-              {p.status === 'pending' && <button className="btn small" onClick={() => { update('purchases', p.id, { status: 'received' }); toast('Marked as received — stock updated'); }}>Mark received</button>}
-              <button className="act-btn" title="Edit" aria-label="Edit" onClick={() => setForm(p)}><Icon name="edit" size={15} /></button>
-              <button className="act-btn danger" title="Delete" aria-label="Delete" onClick={() => setDel(p)}><Icon name="trash" size={15} /></button>
-            </div></td>
+            <RowChev />
           </tr>
         ))}</tbody>
       </table>{rows.length === 0 && <Empty icon="💧" title="No purchases recorded" hint="Record water bought from your suppliers to build stock." />}</div>
       <Pagination page={page} pageSize={pageSize} total={rows.length} onPage={setPage} onPageSize={setPageSize} />
       </div>
 
-      {form && <PurchaseForm initial={form} onClose={() => setForm(null)} onSave={(data) => {
+      {form && <PurchaseForm initial={form} onClose={() => setForm(null)} onDelete={form.id ? () => { setDel(form); setForm(null); } : null} onSave={(data) => {
         if (form.id) { update('purchases', form.id, data); toast('Purchase updated'); }
         else { add('purchases', { ...data, id: uid() }); toast('Purchase recorded'); }
         setForm(null);
@@ -106,7 +102,7 @@ export default function Purchases() {
   );
 }
 
-function PurchaseForm({ initial, onClose, onSave }) {
+function PurchaseForm({ initial, onClose, onSave, onDelete }) {
   const { db } = useStore();
   const [f, setF] = useState(initial);
   const [err, setErr] = useState('');
@@ -135,7 +131,10 @@ function PurchaseForm({ initial, onClose, onSave }) {
       <div className="field"><label>Notes</label><input className="input" value={f.notes} onChange={(e) => set('notes', e.target.value)} /></div>
       <p className="bold">Total cost: {fmtMoney(total, db.settings.currency)}</p>
       {err && <p className="form-error">{err}</p>}
-      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+      <div className="form-foot">
+        {onDelete && <button type="button" className="ghost-danger" onClick={onDelete}><Icon name="trash" size={14} /> Delete purchase</button>}
+        <div className="spacer" />
+        {initial.id && initial.status === 'pending' && <button className="btn" onClick={() => onSave({ ...f, status: 'received' })}><Icon name="check" size={14} /> Mark received</button>}
         <button className="btn" onClick={onClose}>Cancel</button>
         <button className="btn primary" onClick={save}>Save purchase</button>
       </div>

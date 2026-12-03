@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../lib/store.jsx';
 import { fmtMoney, fmtDate, uid } from '../lib/utils.js';
-import { Modal, Confirm, Empty, Pagination, SortTh, Pill, toast, Icon } from '../components/ui.jsx';
+import { Modal, Confirm, Empty, Pagination, SortTh, Pill, toast, Icon, ActionBar, AbBtn, rowLink, RowChev } from '../components/ui.jsx';
 
 export default function Clients({ go, openInvoiceForm }) {
   const { db, add, update, remove, invoiceTotal, invoicePaid, displayStatus } = useStore();
@@ -44,28 +44,24 @@ export default function Clients({ go, openInvoiceForm }) {
           <SortTh label="Client" k="name" sort={sort} onSort={onSort} />
           <th>Type</th><th>Contact</th><th>Account</th><th className="num">Invoices</th>
           <SortTh label="Outstanding" k="balance" sort={sort} onSort={onSort} num />
-          <th className="num">Actions</th>
+          <th className="chev-cell" aria-label="Open" />
         </tr></thead>
         <tbody>{pageRows.map((c) => (
-          <tr key={c.id}>
-            <td><button className="link bold" onClick={() => setDetail(c)}>{c.name}</button><div className="small muted">{c.address}</div></td>
+          <tr key={c.id} {...rowLink(() => setDetail(c))} aria-label={`Open ${c.name}`}>
+            <td><span className="row-title">{c.name}</span><div className="small muted">{c.address}</div></td>
             <td>{c.type}</td>
             <td><div>{c.contact}</div><div className="small muted">{c.email}<br />{c.phone}</div></td>
             <td>{c.accountNo}</td>
             <td className="num">{countOf(c.id)}</td>
             <td className="num bold" style={{ color: balanceOf(c.id) > 0 ? 'var(--amber)' : 'var(--green)' }}>{fmtMoney(balanceOf(c.id), cur)}</td>
-            <td><div className="row-actions">
-              <button className="act-btn" title="View" aria-label="View" onClick={() => setDetail(c)}><Icon name="eye" size={15} /></button>
-              <button className="act-btn" title="Edit" aria-label="Edit" onClick={() => setForm(c)}><Icon name="edit" size={15} /></button>
-              <button className="act-btn danger" title="Delete" aria-label="Delete" onClick={() => setDel(c)}><Icon name="trash" size={15} /></button>
-            </div></td>
+            <RowChev />
           </tr>
         ))}</tbody>
       </table>{rows.length === 0 && <Empty icon="👥" title="No clients yet" hint="Add the companies and households you sell water to." />}</div>
       <Pagination page={page} pageSize={pageSize} total={rows.length} onPage={setPage} onPageSize={setPageSize} />
       </div>
 
-      {detail && <ClientDetail client={detail} onClose={() => setDetail(null)} onEdit={() => { setForm(detail); setDetail(null); }} onNewInvoice={() => { setDetail(null); openInvoiceForm(null, detail.id); }} go={go} />}
+      {detail && <ClientDetail client={detail} onClose={() => setDetail(null)} onEdit={() => { setForm(detail); setDetail(null); }} onNewInvoice={() => { setDetail(null); openInvoiceForm(null, detail.id); }} onDelete={() => { setDel(detail); setDetail(null); }} go={go} />}
       {form && <ClientForm initial={form} onClose={() => setForm(null)} onSave={(data) => {
         if (form.id) { update('clients', form.id, data); toast('Client updated'); }
         else { add('clients', { ...data, id: uid() }); toast('Client added'); }
@@ -77,7 +73,7 @@ export default function Clients({ go, openInvoiceForm }) {
 }
 
 /* ── client detail + statement ── */
-function ClientDetail({ client, onClose, onEdit, onNewInvoice, go }) {
+function ClientDetail({ client, onClose, onEdit, onNewInvoice, onDelete, go }) {
   const { db, invoiceTotal, invoicePaid, invoiceBalance, displayStatus } = useStore();
   const cur = db.settings.currency;
   const invs = [...db.invoices].filter((i) => i.clientId === client.id).sort((a, b) => b.issueDate.localeCompare(a.issueDate));
@@ -87,12 +83,11 @@ function ClientDetail({ client, onClose, onEdit, onNewInvoice, go }) {
 
   return (
     <Modal title={client.name} onClose={onClose} wide>
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
-        <button className="btn small" onClick={onClose}>← Back</button>
-        <button className="btn small primary" onClick={onNewInvoice}>+ New invoice</button>
-        <button className="btn small" onClick={onEdit}>Edit client</button>
-        <button className="btn small" onClick={() => window.print()}><Icon name="printer" size={14} /> Print statement</button>
-      </div>
+      <ActionBar onBack={onClose} more={[{ icon: 'trash', label: 'Delete client', danger: true, onClick: onDelete }]}>
+        <AbBtn icon="plus" primary onClick={onNewInvoice}>New invoice</AbBtn>
+        <AbBtn icon="edit" onClick={onEdit}>Edit client</AbBtn>
+        <AbBtn icon="printer" onClick={() => window.print()}>Print statement</AbBtn>
+      </ActionBar>
 
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', marginBottom: 14 }}>
         <div className="card kpi"><div className="label">Total invoiced</div><div className="value" style={{ fontSize: 20 }}>{fmtMoney(totalInvoiced, cur)}</div></div>

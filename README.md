@@ -38,6 +38,13 @@ clients for all the water sold on to them.
 - **Printing:** while an invoice/statement is open, Print outputs only that document
   (A4, one page per invoice) with the company logo (Settings → Invoice logo; defaults to
   the Visionaries logo).
+- **No "Actions" columns:** tables are click-through — open an invoice, client, supplier,
+  purchase or payment by clicking its row (hover highlight + chevron). Once open, a frosted
+  pill **ActionBar** holds the primary actions (Record payment, Edit, Print / PDF…) while
+  secondary and destructive actions (Email, Duplicate, Delete…) live in the **⋮ More** menu;
+  edit forms carry a ghost Delete link in their footer.
+- **Sign-in brand:** the logo is cropped from the original artwork at full resolution
+  (sharpened, rounded-corner alpha mask) above the letter-spaced "VISIONARIES" wordmark.
 - Line-icon set throughout (no emoji), responsive down to mobile.
 
 ## Features

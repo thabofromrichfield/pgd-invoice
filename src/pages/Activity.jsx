@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../lib/store.jsx';
 import { timeAgo, downloadCSV } from '../lib/utils.js';
-import { Confirm, Empty, Pagination, toast } from '../components/ui.jsx';
+import { Confirm, Empty, Pagination, Icon, toast } from '../components/ui.jsx';
 
 const KINDS = ['all', 'invoice', 'payment', 'client', 'supplier', 'purchase', 'system'];
-const ICON = { invoice: '🧾', payment: '💳', client: '👥', supplier: '🏭', purchase: '💧', system: '⚙️' };
+const ICON = { invoice: 'invoice', payment: 'card', client: 'clients', supplier: 'supplier', purchase: 'drop', system: 'settings' };
 
 export default function Activity() {
   const { db, clearActivity } = useStore();
@@ -46,7 +46,7 @@ export default function Activity() {
         <tbody>{pageRows.map((a) => (
           <tr key={a.id}>
             <td className="muted small" style={{ whiteSpace: 'nowrap' }}>{timeAgo(a.at)}</td>
-            <td><span className="pill st-sent">{ICON[a.kind] || '•'} {a.kind}</span></td>
+            <td><span className="pill st-sent"><Icon name={ICON[a.kind] || 'settings'} size={11} /> {a.kind}</span></td>
             <td>{a.message}</td>
           </tr>
         ))}</tbody>

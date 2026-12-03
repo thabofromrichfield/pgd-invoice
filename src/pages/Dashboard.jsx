@@ -4,10 +4,10 @@ import { fmtMoney, fmtDate, fmtNum } from '../lib/utils.js';
 import { Sparkline, AreaChart, Donut, Icon, Pill } from '../components/ui.jsx';
 
 const STATUS_META = {
-  paid: { label: 'Paid', color: '#3B66F5', circle: 'green-soft', icon: 'check' },
-  sent: { label: 'Awaiting payment', color: '#F9A825', circle: 'blue-soft', icon: 'send' },
-  overdue: { label: 'Overdue', color: '#F05A28', circle: 'red-soft', icon: 'alert' },
-  draft: { label: 'Draft', color: 'var(--c-draft)', circle: 'grey-soft', icon: 'invoice' },
+  paid: { label: 'Paid', color: '#2563EB', circle: 'ic-paid', icon: 'check' },
+  sent: { label: 'Awaiting payment', color: '#38BDF8', circle: 'ic-sent', icon: 'send' },
+  overdue: { label: 'Overdue', color: 'var(--c-overdue)', textColor: 'var(--shell)', circle: 'ic-overdue', icon: 'alert' },
+  draft: { label: 'Draft', color: 'var(--c-draft)', textColor: 'var(--ink)', circle: 'ic-draft', icon: 'invoice' },
 };
 
 const monthKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
@@ -64,7 +64,7 @@ export default function Dashboard({ go, openInvoiceForm }) {
     return f.slice(0, 5);
   }, [db.invoices, db.payments, filter]);
 
-  const donut = Object.entries(STATUS_META).map(([k, m]) => ({ label: m.label, value: stats.counts[k], color: m.color }));
+  const donut = Object.entries(STATUS_META).map(([k, m]) => ({ label: m.label, value: stats.counts[k], color: m.color, textColor: m.textColor }));
   const donutTotal = donut.reduce((s, d) => s + d.value, 0) || 1;
   const period = `${series[0].label} ${series[0].year !== series[5].year ? series[0].year : ''} – ${series[5].label} ${series[5].year}`.replace('  ', ' ');
   const greeting = (() => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; })();
@@ -83,21 +83,21 @@ export default function Dashboard({ go, openInvoiceForm }) {
         {/* LEFT COLUMN */}
         <div className="left-column">
           <div className="metrics-grid">
-            <button className="metric-card lavender" onClick={() => go('invoices')}>
+            <button className="metric-card hero" onClick={() => go('invoices')}>
               <div className="metric-label">Total Invoiced</div>
-              <div className="metric-bottom"><div className="metric-value">{fmtMoney(stats.invoiced, cur)}</div><Sparkline values={series.map((m) => m.invoiced)} color="#3B66F5" /></div>
+              <div className="metric-bottom"><div className="metric-value">{fmtMoney(stats.invoiced, cur)}</div><Sparkline values={series.map((m) => m.invoiced)} color="#FFFFFF" /></div>
             </button>
-            <button className="metric-card cream" onClick={() => go('payments')}>
+            <button className="metric-card soft" onClick={() => go('payments')}>
               <div className="metric-label">Collected</div>
-              <div className="metric-bottom"><div className="metric-value">{fmtMoney(stats.collected, cur)}</div><Sparkline values={series.map((m) => m.collected)} color="#F7B93E" /></div>
+              <div className="metric-bottom"><div className="metric-value">{fmtMoney(stats.collected, cur)}</div><Sparkline values={series.map((m) => m.collected)} color="#2563EB" /></div>
             </button>
-            <button className="metric-card peach" onClick={() => go('invoices')}>
+            <button className="metric-card neutral" onClick={() => go('invoices')}>
               <div className="metric-label">Outstanding</div>
-              <div className="metric-bottom"><div className="metric-value">{fmtMoney(stats.outstanding, cur)}</div><Sparkline values={series.map((m) => m.outstanding)} color="#EF533B" /></div>
+              <div className="metric-bottom"><div className="metric-value">{fmtMoney(stats.outstanding, cur)}</div><Sparkline values={series.map((m) => m.outstanding)} color="var(--ink)" /></div>
             </button>
-            <button className="metric-card ice" onClick={() => go('purchases')}>
+            <button className="metric-card soft" onClick={() => go('purchases')}>
               <div className="metric-label">Water in Stock</div>
-              <div className="metric-bottom"><div className="metric-value">{fmtNum(stock.available / 1000)} <small>kL</small></div><Sparkline values={series.map((m) => m.kl)} color="var(--ink)" /></div>
+              <div className="metric-bottom"><div className="metric-value">{fmtNum(stock.available / 1000)} <small>kL</small></div><Sparkline values={series.map((m) => m.kl)} color="#38BDF8" /></div>
             </button>
           </div>
 
@@ -147,8 +147,8 @@ export default function Dashboard({ go, openInvoiceForm }) {
                 data={series.map((m) => ({ label: m.label, value: m.invoiced, display: `Revenue ${fmtMoney(m.invoiced, cur)}`, compare: m.cost, compareDisplay: `Water cost ${fmtMoney(m.cost, cur)}` }))}
                 compare fmtY={(v) => shortMoney(v, cur)} />
               <div className="booking-legend">
-                <div className="legend-item-small"><span className="legend-dot-sm" style={{ backgroundColor: '#F7B93E' }} />Revenue</div>
-                <div className="legend-item-small"><span className="legend-dot-sm" style={{ backgroundColor: '#3B66F5' }} />Water cost</div>
+                <div className="legend-item-small"><span className="legend-dot-sm" style={{ backgroundColor: '#2563EB' }} />Revenue</div>
+                <div className="legend-item-small"><span className="legend-dot-sm" style={{ backgroundColor: 'var(--ink)' }} />Water cost</div>
               </div>
             </div>
           </section>

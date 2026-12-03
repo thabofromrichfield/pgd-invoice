@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useStore } from '../lib/store.jsx';
 import { fmtDate } from '../lib/utils.js';
-import { toast } from '../components/ui.jsx';
+import { Icon, toast } from '../components/ui.jsx';
 
 export default function Profile({ go }) {
   const { db, updateProfile, changePassword, logout } = useStore();
@@ -67,7 +67,7 @@ export default function Profile({ go }) {
       <div className="card">
         <h3>Session</h3>
         <p className="small muted">Sign out of the system on this device.</p>
-        <button className="btn danger" onClick={() => { logout(); toast('Signed out'); }}>🚪 Sign out</button>
+        <button className="btn danger" onClick={() => { logout(); toast('Signed out'); }}><Icon name="logout" size={14} /> Sign out</button>
       </div>
     </div>
   );

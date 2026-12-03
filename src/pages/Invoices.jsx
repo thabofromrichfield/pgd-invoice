@@ -177,9 +177,9 @@ function InvoiceView({ inv, onClose, onEdit, onPay, onDuplicate, onStatus }) {
     <Modal title={`Invoice ${inv.number}`} onClose={onClose} wide>
       <div className="no-print" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
         <button className="btn small" onClick={onClose}>← Back</button>
-        <button className="btn small primary" onClick={() => window.print()}>🖨 Print / Save PDF</button>
-        <button className="btn small" onClick={emailInvoice}>✉ Email invoice</button>
-        <button className="btn small" onClick={copySummary}>⧉ Copy summary</button>
+        <button className="btn small primary" onClick={() => window.print()}><Icon name="printer" size={14} /> Print / Save PDF</button>
+        <button className="btn small" onClick={emailInvoice}><Icon name="mail" size={14} /> Email invoice</button>
+        <button className="btn small" onClick={copySummary}>Copy summary</button>
         <button className="btn small" onClick={onEdit}>Edit</button>
         <button className="btn small" onClick={onDuplicate}>Duplicate</button>
         {balance > 0 && inv.status !== 'cancelled' && <button className="btn small" onClick={onPay}>Record payment</button>}
@@ -193,7 +193,7 @@ function InvoiceView({ inv, onClose, onEdit, onPay, onDuplicate, onStatus }) {
         <div className="head">
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <img className="inv-logo" src="/logo-icon.png" alt="Visionaries" />
+              <span className="inv-mark"><Icon name="drop" size={24} stroke={2.2} /></span>
               <div><h2>{s.companyName}</h2><div className="small muted">{s.tagline}</div></div>
             </div>
             <div className="small" style={{ marginTop: 10 }}>{s.address}<br />{s.phone} · {s.email}<br />{s.regNo} · {s.vatNo}</div>

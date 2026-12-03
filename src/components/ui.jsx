@@ -32,6 +32,12 @@ const ICONS = {
   trash: <><polyline points="3 6 5 6 21 6" /><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" /><path d="M10 11v6M14 11v6" /><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" /></>,
   edit: <><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></>,
   eye: <><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z" /><circle cx="12" cy="12" r="3" /></>,
+  truck: <><rect x="1" y="6" width="14" height="10" rx="1.5" /><path d="M15 9h4l3 3v4h-7z" /><circle cx="6" cy="18" r="2" /><circle cx="18" cy="18" r="2" /></>,
+  user: <><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6" /></>,
+  help: <><circle cx="12" cy="12" r="9" /><path d="M9.5 9a2.5 2.5 0 0 1 5 .5c0 1.7-2.5 2-2.5 3.5" /><line x1="12" y1="17" x2="12.01" y2="17" /></>,
+  logout: <><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></>,
+  printer: <><polyline points="6 9 6 2 18 2 18 9" /><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><rect x="6" y="14" width="12" height="8" /></>,
+  mail: <><rect x="2" y="4" width="20" height="16" rx="2" /><polyline points="22 6 12 13 2 6" /></>,
   arrow: <><line x1="5" y1="12" x2="19" y2="12" /><polyline points="12 5 19 12 12 19" /></>,
 };
 export function Icon({ name, size = 16, stroke = 2, className = '' }) {
@@ -56,7 +62,7 @@ export function smoothPath(pts) {
 }
 
 /* ── metric sparkline ── */
-export function Sparkline({ values, color = '#3B66F5' }) {
+export function Sparkline({ values, color = '#2563EB' }) {
   const v = values.length ? values : [0, 0];
   const max = Math.max(...v), min = Math.min(...v), range = max - min || 1;
   const pts = v.map((x, i) => [3 + (i * 64) / Math.max(1, v.length - 1), 23 - ((x - min) / range) * 17]);
@@ -86,22 +92,22 @@ export function AreaChart({ data, height = 215, fmtY = (v) => v, compare }) {
   return (
     <svg className="booking-svg" viewBox={`0 0 ${W} ${height}`} fill="none" role="img" aria-label="Trend chart">
       <defs>
-        <linearGradient id="vwLine" x1="0" y1="1" x2="1" y2="0"><stop offset="0%" stopColor="#F8C24E" /><stop offset="45%" stopColor="#F6922B" /><stop offset="100%" stopColor="#F25C19" /></linearGradient>
-        <linearGradient id="vwArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#F58229" stopOpacity=".42" /><stop offset="65%" stopColor="#F8B168" stopOpacity=".14" /><stop offset="100%" stopColor="#F8B168" stopOpacity="0" /></linearGradient>
+        <linearGradient id="vwLine" x1="0" y1="1" x2="1" y2="0"><stop offset="0%" stopColor="#38BDF8" /><stop offset="55%" stopColor="#3B82F6" /><stop offset="100%" stopColor="#2563EB" /></linearGradient>
+        <linearGradient id="vwArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#3B82F6" stopOpacity=".32" /><stop offset="65%" stopColor="#38BDF8" stopOpacity=".10" /><stop offset="100%" stopColor="#38BDF8" stopOpacity="0" /></linearGradient>
       </defs>
       {ticks.map((t, i) => (
         <g key={i}>
           <line x1={L - 4} x2={W - R} y1={y(t)} y2={y(t)} stroke="currentColor" strokeOpacity=".07" />
-          <text x={L - 10} y={y(t) + 3.5} fill="#8C95A6" fontSize="10" fontWeight="500" textAnchor="end">{fmtY(t)}</text>
+          <text x={L - 10} y={y(t) + 3.5} style={{ fill: 'var(--muted)' }} fontSize="10" fontWeight="500" textAnchor="end">{fmtY(t)}</text>
         </g>
       ))}
-      {data.map((d, i) => <text key={i} x={L + i * step} y={height - 22} fill="#6F7785" fontSize="10.5" fontWeight="500" textAnchor="middle">{d.label}</text>)}
+      {data.map((d, i) => <text key={i} x={L + i * step} y={height - 22} style={{ fill: 'var(--muted)' }} fontSize="10.5" fontWeight="500" textAnchor="middle">{d.label}</text>)}
       {pts.length > 1 && <path d={`${line} L ${pts[pts.length - 1][0]} ${base} L ${pts[0][0]} ${base} Z`} fill="url(#vwArea)" />}
-      {compare && cpts.length > 1 && <path d={smoothPath(cpts)} stroke="#3B66F5" strokeWidth="2" strokeDasharray="5 5" strokeLinecap="round" />}
+      {compare && cpts.length > 1 && <path d={smoothPath(cpts)} style={{ stroke: 'var(--ink)' }} strokeOpacity=".75" strokeWidth="2" strokeDasharray="5 5" strokeLinecap="round" />}
       <path d={line} stroke="url(#vwLine)" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" />
       {pts.map((p, i) => <circle key={i} cx={p[0]} cy={p[1]} r="9" fill="transparent"><title>{`${data[i].label}: ${data[i].display ?? data[i].value}${compare ? ` · ${data[i].compareDisplay ?? data[i].compare}` : ''}`}</title></circle>)}
-      {pts.length > 0 && <circle cx={pts[peak][0]} cy={pts[peak][1]} r="4.4" fill="#FFFFFF" stroke="#F7B93E" strokeWidth="2.2" pointerEvents="none" />}
-      {compare && cpts.length > 0 && <circle cx={cpts[cpts.length - 1][0]} cy={cpts[cpts.length - 1][1]} r="4.2" fill="#3B66F5" stroke="#FFFFFF" strokeWidth="1.8" />}
+      {pts.length > 0 && <circle cx={pts[peak][0]} cy={pts[peak][1]} r="4.6" style={{ fill: 'var(--shell)' }} stroke="#2563EB" strokeWidth="2.4" pointerEvents="none" />}
+      {compare && cpts.length > 0 && <circle cx={cpts[cpts.length - 1][0]} cy={cpts[cpts.length - 1][1]} r="4.2" style={{ fill: 'var(--ink)', stroke: 'var(--shell)' }} strokeWidth="1.8" />}
     </svg>
   );
 }
@@ -125,11 +131,11 @@ export function Donut({ data, size = 215 }) {
   return (
     <div className="donut-wrap" style={{ width: size, height: size }}>
       <svg className="donut-svg" viewBox="0 0 240 240" fill="none" role="img" aria-label="Donut chart">
-        <circle cx={cx} cy={cy} r="93" stroke="#E0F2F7" strokeWidth="6" fill="none" className="donut-ring" />
+        <circle cx={cx} cy={cy} r="93" strokeWidth="6" fill="none" className="donut-ring" />
         {slices.length === 0 && <circle cx={cx} cy={cy} r={(R + r) / 2} stroke="#E5E7EB" strokeWidth={R - r} />}
         {slices.map((s, i) => (
           <g key={i}><path d={s.path} style={{ fill: s.color, stroke: 'var(--donut-gap)' }} strokeWidth="2"><title>{`${s.label}: ${s.pct}%`}</title></path>
-            {s.pct >= 7 && <text x={s.lx} y={s.ly + 4.5} fill="#FFFFFF" fontSize="13" fontWeight="600" textAnchor="middle" pointerEvents="none">{s.pct}%</text>}</g>
+            {s.pct >= 7 && <text x={s.lx} y={s.ly + 4.5} style={{ fill: s.textColor || '#FFFFFF' }} fontSize="13" fontWeight="600" textAnchor="middle" pointerEvents="none">{s.pct}%</text>}</g>
         ))}
       </svg>
     </div>
@@ -228,7 +234,7 @@ export function SortTh({ label, k, sort, onSort, num }) {
 }
 
 /* ── horizontal bar list (legible at any width) ── */
-const BAR_COLORS = ['#3B66F5', '#F7A928', '#F05A28', '#1D2432', '#2ECC71', '#8B5CF6'];
+const BAR_COLORS = ['#2563EB', 'var(--ink)', '#38BDF8', '#1E40AF', '#60A5FA', '#94A3B8'];
 export function BarChart({ data }) {
   const max = Math.max(1, ...data.map((d) => d.value));
   if (!data.length) return <div className="empty small">No data for this period.</div>;
@@ -244,29 +250,6 @@ export function BarChart({ data }) {
   );
 }
 
-/* ── simple SVG line/area chart ── */
-export function LineChart({ data, height = 200 }) {
-  const max = Math.max(1, ...data.map((d) => d.value));
-  const w = 560, padL = 10, padB = 24, padT = 12;
-  const step = data.length > 1 ? (w - padL * 2) / (data.length - 1) : 0;
-  const pts = data.map((d, i) => [padL + i * step, padT + (1 - d.value / max) * (height - padB - padT)]);
-  const line = pts.map((p) => p.join(',')).join(' ');
-  const area = pts.length ? `${padL},${height - padB} ${line} ${padL + (data.length - 1) * step},${height - padB}` : '';
-  return (
-    <svg viewBox={`0 0 ${w} ${height}`} width="100%" height={height} role="img" aria-label="Line chart">
-      <defs>
-        <linearGradient id="vwarea" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#3B66F5" stopOpacity=".28" /><stop offset="100%" stopColor="#3B66F5" stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      {pts.length > 0 && <polygon points={area} fill="url(#vwarea)" />}
-      {pts.length > 0 && <polyline points={line} fill="none" stroke="#3B66F5" strokeWidth="2.5" strokeLinejoin="round" />}
-      {pts.map((p, i) => <circle key={i} cx={p[0]} cy={p[1]} r="3.5" fill="#2554D9"><title>{`${data[i].label}: ${data[i].display ?? data[i].value}`}</title></circle>)}
-      {data.map((d, i) => <text key={i} x={padL + i * step} y={height - 6} textAnchor="middle" fontSize="10" fill="#8C95A6">{d.label}</text>)}
-    </svg>
-  );
-}
-
 /* ── status pill ── */
 export function Pill({ status }) {
   const map = { draft: 'Draft', sent: 'Sent', paid: 'Paid', overdue: 'Overdue', cancelled: 'Cancelled', received: 'Received', pending: 'Pending' };
@@ -274,6 +257,8 @@ export function Pill({ status }) {
   return <span className={`pill ${cls[status] || 'st-draft'}`}>{map[status] || status}</span>;
 }
 
+const EMOJI_TO_ICON = { '🧾': 'invoice', '👥': 'clients', '🏭': 'supplier', '💧': 'drop', '💳': 'card', '🕘': 'clock', '⚙️': 'settings', '⏰': 'alert', '📅': 'calendar', '🚚': 'truck' };
+export const iconName = (v) => EMOJI_TO_ICON[v] || v;
 export function Empty({ icon, title, hint }) {
-  return <div className="empty"><div className="big">{icon}</div><div className="bold">{title}</div><div className="small">{hint}</div></div>;
+  return <div className="empty"><div className="empty-ico"><Icon name={iconName(icon)} size={22} /></div><div className="bold">{title}</div><div className="small">{hint}</div></div>;
 }

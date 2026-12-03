@@ -65,10 +65,10 @@ export default function Settings() {
       <div className="card" style={{ marginBottom: 16 }}>
         <h3>Notifications</h3>
         <p className="small muted">Choose which alerts appear in the notification bell (top-right).</p>
-        <label className="switch-row"><input type="checkbox" checked={!!prefs.overdueAlerts} onChange={() => toggle('overdueAlerts')} /> ⏰ Overdue invoices</label>
-        <label className="switch-row"><input type="checkbox" checked={!!prefs.dueSoonAlerts} onChange={() => toggle('dueSoonAlerts')} /> 📅 Invoices due within 3 days</label>
-        <label className="switch-row"><input type="checkbox" checked={!!prefs.lowStockAlerts} onChange={() => toggle('lowStockAlerts')} /> 💧 Low water stock</label>
-        <label className="switch-row"><input type="checkbox" checked={!!prefs.pendingAlerts} onChange={() => toggle('pendingAlerts')} /> 🚚 Pending supplier deliveries</label>
+        <label className="switch-row"><input type="checkbox" checked={!!prefs.overdueAlerts} onChange={() => toggle('overdueAlerts')} /> Overdue invoices</label>
+        <label className="switch-row"><input type="checkbox" checked={!!prefs.dueSoonAlerts} onChange={() => toggle('dueSoonAlerts')} /> Invoices due within 3 days</label>
+        <label className="switch-row"><input type="checkbox" checked={!!prefs.lowStockAlerts} onChange={() => toggle('lowStockAlerts')} /> Low water stock</label>
+        <label className="switch-row"><input type="checkbox" checked={!!prefs.pendingAlerts} onChange={() => toggle('pendingAlerts')} /> Pending supplier deliveries</label>
         <div className="field" style={{ maxWidth: 220, marginTop: 10 }}>
           <label>Low stock threshold (kL)</label>
           <input type="number" min="0" step="1" className="input" value={prefs.lowStockKL ?? 20} onChange={(e) => savePrefs({ lowStockKL: Number(e.target.value) })} />
@@ -80,7 +80,7 @@ export default function Settings() {
         <p className="small muted">All data is stored in this browser (localStorage). Export a full backup regularly, or restore one. A production-ready Supabase schema is included in <code>supabase/schema.sql</code>.</p>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <button className="btn" onClick={doExport}>Export backup (JSON)</button>
-          <button className="btn" onClick={() => fileRef.current?.click()}>⬆ Restore backup</button>
+          <button className="btn" onClick={() => fileRef.current?.click()}>Restore backup</button>
           <input ref={fileRef} type="file" accept="application/json" style={{ display: 'none' }} onChange={doImport} />
           <button className="btn danger" onClick={() => setConfirmReset(true)}>Reset all data to demo seed</button>
         </div>

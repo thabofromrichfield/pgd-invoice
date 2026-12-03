@@ -50,7 +50,7 @@ export default function App() {
   useEffect(() => { document.documentElement.dataset.theme = db.theme || 'light'; }, [db.theme]);
   // page title
   const meta = NAV.find((n) => n.id === page) || { title: 'My Profile', sub: 'Account details & security' };
-  useEffect(() => { document.title = `Visionaries Water — ${meta?.title || 'Invoice System'}`; }, [page]);
+  useEffect(() => { document.title = `${meta?.title || 'Invoice System'} · Visionaries`; }, [page]);
 
   if (!db.user) return <Login onLogin={login} />;
 
@@ -75,17 +75,12 @@ export default function App() {
   const brand = (
     <div className="brand">
       <DropLogo size={38} />
-      <div className="nav-label"><div className="brand-name">Visionaries</div><div className="brand-sub">Water · Invoicing</div></div>
+      <div className="nav-label"><div className="brand-name">Visionaries</div><div className="brand-sub" title={db.settings.companyName}>{db.settings.companyName}</div></div>
     </div>
   );
 
-  const shapes = (
-    <svg className="sidebar-shapes" viewBox="0 0 140 140" fill="none" aria-hidden="true">
-      <circle cx="16" cy="126" r="68" fill="#2D5BFF" />
-      <circle cx="12" cy="84" r="34" fill="#C4F0D5" />
-      <circle cx="38" cy="60" r="14" fill="#F7A928" />
-    </svg>
-  );
+  // faded Visionaries mark at the foot of the panel
+  const shapes = <div className="sidebar-mark" aria-hidden="true" />;
 
   const initials = (db.user.name || 'A').split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase();
   const toggleMenu = () => (window.innerWidth <= 860 ? setDrawer(true) : setCollapsed((c) => !c));
@@ -119,6 +114,9 @@ export default function App() {
         <div className="main-area">
           <header className="top-header">
             <div className="th-left">
+              <button className="menu-toggle" onClick={toggleMenu} aria-label={collapsed ? 'Expand side panel' : 'Toggle side panel'} title="Toggle side panel">
+                <span className="line-long" /><span className="line-short" />
+              </button>
               <button className="icon-btn" onClick={back} disabled={hist.length <= 1} aria-label="Back" title="Back"><Icon name="back" size={17} /></button>
               <div className="th-title">
                 <Breadcrumbs page={page} label={meta?.title || page} onHome={() => go('dashboard')} />
@@ -132,9 +130,6 @@ export default function App() {
               </button>
               <NotificationsBell go={go} />
               <UserMenu go={go} initials={initials} onLogout={() => { logout(); toast('Signed out'); }} onHelp={() => setHelp(true)} />
-              <button className="menu-toggle" onClick={toggleMenu} aria-label="Toggle menu" title="Toggle menu">
-                <span className="line-short" /><span className="line-long" />
-              </button>
             </div>
           </header>
 
@@ -152,7 +147,8 @@ export default function App() {
           </main>
 
           <footer className="footer">
-            © {new Date().getFullYear()} {db.settings.companyName} · Visionaries Water Invoice System v2.0
+            <span>© {new Date().getFullYear()} {db.settings.companyName}</span>
+            <span>Powered by <b>VISIONARIES</b> · v3.0</span>
           </footer>
         </div>
       </div>
@@ -176,7 +172,7 @@ function Login({ onLogin }) {
     if (pw.length < 4) return setErr('Password must be at least 4 characters.');
     setErr('');
     onLogin({ name, email, password: pw });
-    toast('Welcome back to Visionaries Water');
+    toast('Welcome back to Visionaries');
   };
   return (
     <div className="login-wrap">
@@ -185,7 +181,7 @@ function Login({ onLogin }) {
       <form className="login-card" onSubmit={submit} noValidate>
         <DropLogo size={150} full />
         <h1>Welcome back</h1>
-        <div className="tag">Sign in to the Visionaries Water Invoice System</div>
+        <div className="tag">Sign in to your Visionaries invoicing workspace</div>
         <div className="field"><label>Full name</label><input className="input" value={name} onChange={(e) => setName(e.target.value)} /></div>
         <div className="field"><label>Email</label><input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></div>
         <div className="field"><label>Password</label><input className="input" type="password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="••••••••" /></div>

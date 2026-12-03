@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../lib/store.jsx';
 import { fmtMoney, fmtDate } from '../lib/utils.js';
-import { useClickOutside, Modal, Icon, toast } from './ui.jsx';
+import { useClickOutside, Modal, Icon, iconName, toast } from './ui.jsx';
 
 /* ── global search (Ctrl+K) ── */
 export function GlobalSearch({ go }) {
@@ -45,25 +45,25 @@ export function GlobalSearch({ go }) {
           {results?.inv.length > 0 && <>
             <div className="dd-group">Invoices</div>
             {results.inv.map((i) => <button key={i.id} className="dd-item" onClick={() => pick(() => go('invoices', i.id))}>
-              <span>🧾 <b>{i.number}</b> · {clientById(i.clientId)?.name}</span><span className="muted small">{fmtMoney(invoiceTotal(i), db.settings.currency)}</span>
+              <span className="dd-label"><Icon name="invoice" size={14} /> <b>{i.number}</b> · {clientById(i.clientId)?.name}</span><span className="muted small">{fmtMoney(invoiceTotal(i), db.settings.currency)}</span>
             </button>)}
           </>}
           {results?.cli.length > 0 && <>
             <div className="dd-group">Clients</div>
             {results.cli.map((c) => <button key={c.id} className="dd-item" onClick={() => pick(() => go('clients'))}>
-              <span>👥 <b>{c.name}</b></span><span className="muted small">{c.type}</span>
+              <span className="dd-label"><Icon name="clients" size={14} /> <b>{c.name}</b></span><span className="muted small">{c.type}</span>
             </button>)}
           </>}
           {results?.sup.length > 0 && <>
             <div className="dd-group">Suppliers</div>
             {results.sup.map((x) => <button key={x.id} className="dd-item" onClick={() => pick(() => go('suppliers'))}>
-              <span>🏭 <b>{x.name}</b></span><span className="muted small">{x.type}</span>
+              <span className="dd-label"><Icon name="supplier" size={14} /> <b>{x.name}</b></span><span className="muted small">{x.type}</span>
             </button>)}
           </>}
           {results?.pur.length > 0 && <>
             <div className="dd-group">Purchases</div>
             {results.pur.map((p) => <button key={p.id} className="dd-item" onClick={() => pick(() => go('purchases'))}>
-              <span>💧 <b>{p.ref || 'Purchase'}</b> · {supplierById(p.supplierId)?.name}</span><span className="muted small">{fmtDate(p.date)}</span>
+              <span className="dd-label"><Icon name="drop" size={14} /> <b>{p.ref || 'Purchase'}</b> · {supplierById(p.supplierId)?.name}</span><span className="muted small">{fmtDate(p.date)}</span>
             </button>)}
           </>}
         </div>
@@ -90,12 +90,12 @@ export function NotificationsBell({ go }) {
             <span className="bold">Notifications</span>
             {list.length > 0 && <button className="link small" onClick={() => { markAllNotifsRead(); toast('All notifications marked as read'); }}>Mark all read</button>}
           </div>
-          {list.length === 0 && <div className="dd-empty">✅ All caught up — no alerts.</div>}
+          {list.length === 0 && <div className="dd-empty">All caught up — no alerts.</div>}
           {list.map((n) => {
             const unread = !db.notifRead.includes(n.id);
             return (
               <button key={n.id} className={`dd-item notif ${unread ? 'unread' : ''}`} onClick={() => { markNotifRead(n.id); setOpen(false); go(n.page, n.invoiceId || null); }}>
-                <span className="notif-ico">{n.icon}</span>
+                <span className="notif-ico"><Icon name={iconName(n.icon)} size={15} /></span>
                 <span style={{ flex: 1 }}><span className="bold small">{n.title}</span><br /><span className="small muted">{n.body}</span></span>
                 {unread && <span className="dot" />}
               </button>
@@ -124,10 +124,10 @@ export function UserMenu({ go, onLogout, onHelp, initials }) {
       {open && (
         <div className="dd-panel dd-menu">
           <div className="dd-head"><span className="small muted">{db.user.email || 'Signed in'}</span></div>
-          <button className="dd-item" onClick={() => { setOpen(false); go('profile'); }}>👤 My profile</button>
-          <button className="dd-item" onClick={() => { setOpen(false); go('settings'); }}>⚙️ Settings</button>
-          <button className="dd-item" onClick={() => { setOpen(false); onHelp(); }}>❓ Help & shortcuts</button>
-          <button className="dd-item danger" onClick={() => { setOpen(false); onLogout(); }}>🚪 Sign out</button>
+          <button className="dd-item" onClick={() => { setOpen(false); go('profile'); }}><span className="dd-label"><Icon name="user" size={15} /> My profile</span></button>
+          <button className="dd-item" onClick={() => { setOpen(false); go('settings'); }}><span className="dd-label"><Icon name="settings" size={15} /> Settings</span></button>
+          <button className="dd-item" onClick={() => { setOpen(false); onHelp(); }}><span className="dd-label"><Icon name="help" size={15} /> Help & shortcuts</span></button>
+          <button className="dd-item danger" onClick={() => { setOpen(false); onLogout(); }}><span className="dd-label"><Icon name="logout" size={15} /> Sign out</span></button>
         </div>
       )}
     </div>

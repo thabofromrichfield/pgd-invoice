@@ -91,7 +91,7 @@ function ClientDetail({ client, onClose, onEdit, onNewInvoice, go }) {
         <button className="btn small" onClick={onClose}>← Back</button>
         <button className="btn small primary" onClick={onNewInvoice}>+ New invoice</button>
         <button className="btn small" onClick={onEdit}>Edit client</button>
-        <button className="btn small" onClick={() => window.print()}>🖨 Print statement</button>
+        <button className="btn small" onClick={() => window.print()}><Icon name="printer" size={14} /> Print statement</button>
       </div>
 
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', marginBottom: 14 }}>

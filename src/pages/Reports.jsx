@@ -65,7 +65,7 @@ export default function Reports() {
         if (days <= 30) buckets['1–30 days'] += bal; else if (days <= 60) buckets['31–60 days'] += bal; else buckets['60+ days'] += bal;
       }
     });
-    const colors = ['#2ECC71', '#F7A928', '#F05A28', '#C0392B'];
+    const colors = ['#93C5FD', '#3B82F6', '#1D4ED8', 'var(--ink)'];
     return Object.entries(buckets).map(([label, value], i) => ({ label, value, display: fmtMoney(value, cur), color: colors[i] }));
   }, [db.invoices, db.payments]);
 
@@ -95,9 +95,9 @@ export default function Reports() {
 
       <div className="grid kpi">
         <div className="card kpi"><div className="label">Revenue (invoiced)</div><div className="value">{fmtMoney(revenue, cur)}</div></div>
-        <div className="card kpi"><div className="label">Collected</div><div className="value" style={{ color: 'var(--green)' }}>{fmtMoney(collected, cur)}</div></div>
+        <div className="card kpi"><div className="label">Collected</div><div className="value" style={{ color: 'var(--primary)' }}>{fmtMoney(collected, cur)}</div></div>
         <div className="card kpi"><div className="label">Water purchase cost</div><div className="value">{fmtMoney(waterCost, cur)}</div></div>
-        <div className="card kpi"><div className="label">Gross margin</div><div className="value" style={{ color: margin >= 0 ? 'var(--green)' : 'var(--red)' }}>{fmtMoney(margin, cur)}</div><div className="hint">{revenue ? Math.round((margin / revenue) * 100) : 0}% of revenue</div></div>
+        <div className="card kpi"><div className="label">Gross margin</div><div className="value" style={{ color: margin >= 0 ? 'var(--primary)' : 'var(--red)' }}>{fmtMoney(margin, cur)}</div><div className="hint">{revenue ? Math.round((margin / revenue) * 100) : 0}% of revenue</div></div>
         <div className="card kpi"><div className="label">Water sold</div><div className="value">{fmtNum(litresSold / 1000)} kL</div><div className="hint">{fmtNum(litresSold)} litres</div></div>
       </div>
 
@@ -107,8 +107,8 @@ export default function Reports() {
           <div className="booking-chart-wrap">
             <AreaChart data={monthly} compare fmtY={short} />
             <div className="booking-legend">
-              <div className="legend-item-small"><span className="legend-dot-sm" style={{ backgroundColor: '#F7B93E' }} />Revenue</div>
-              <div className="legend-item-small"><span className="legend-dot-sm" style={{ backgroundColor: '#3B66F5' }} />Water cost</div>
+              <div className="legend-item-small"><span className="legend-dot-sm" style={{ backgroundColor: '#2563EB' }} />Revenue</div>
+              <div className="legend-item-small"><span className="legend-dot-sm" style={{ backgroundColor: 'var(--ink)' }} />Water cost</div>
             </div>
           </div>
         </div>

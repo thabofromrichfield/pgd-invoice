@@ -18,14 +18,18 @@ clients for all the water sold on to them.
 
 ## Design
 
-- **Brand:** Visionaries "V" constellation logo (`public/logo.png`, `public/logo-icon.png`,
-  `public/favicon.png`) used in the sidebar, login screen, favicon and printed invoices.
-- **Look & feel:** Plus Jakarta Sans; blue outer frame (`#2554D9`) with dot-matrix accents;
-  rounded white app shell; dark sidebar (`#1B2331`) with orange (`#F7A928`) active item and
-  tab notch; pastel metric cards (lavender / cream / peach / ice); soft chart cards.
+- **Platform brand:** the Visionaries "V" constellation logo belongs to the *system*
+  (sidebar, sign-in screen, favicon, faded watermark at the foot of the side panel,
+  "Powered by Visionaries" footer). Printed invoices carry the **water company's own**
+  identity (company name + water-drop mark), not the platform logo.
+- **Palette:** white, black and water-blue (`#2563EB` / `#38BDF8`), matching the logo.
+  - **Light mode:** white-dominated, black text, blue accents.
+  - **Dark mode:** black-dominated, white text, blue accents.
+- **Layout:** Plus Jakarta Sans; rounded app shell; left side panel that collapses to
+  icons on desktop and slides out from the left on mobile (toggle at top-left).
 - **Dashboard:** deliberately minimal — 4 metric cards with sparklines, recent invoices
   (filterable), Revenue vs Water Cost trend, and Invoice Status donut.
-- Full dark mode, responsive down to mobile (slide-in drawer).
+- Line-icon set throughout (no emoji), responsive down to mobile.
 
 ## Features
 

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useStore } from '../lib/store.jsx';
 import { WATER_PRODUCTS, calcInvoice, fmtMoney, todayISO, addDays, uid } from '../lib/utils.js';
-import { Modal, toast } from '../components/ui.jsx';
+import { Modal, Icon, toast } from '../components/ui.jsx';
 
 const blankItem = () => ({ id: uid(), name: WATER_PRODUCTS[0].name, unit: WATER_PRODUCTS[0].unit, qty: 1, price: WATER_PRODUCTS[0].price, litres: WATER_PRODUCTS[0].litres });
 
@@ -68,7 +68,7 @@ export default function InvoiceForm({ initial, presetClientId, onClose }) {
               <td><input type="number" min="0" step="any" className="input" style={{ width: 80 }} value={it.qty} onChange={(e) => setItem(it.id, 'qty', Number(e.target.value))} /></td>
               <td><input type="number" min="0" step="0.01" className="input" style={{ width: 110 }} value={it.price} onChange={(e) => setItem(it.id, 'price', Number(e.target.value))} /></td>
               <td className="num">{fmtMoney(it.qty * it.price, s.currency)}</td>
-              <td><button className="btn small danger" onClick={() => delItem(it.id)}>✕</button></td>
+              <td><button className="act-btn danger" title="Remove line" aria-label="Remove line" onClick={() => delItem(it.id)}><Icon name="trash" size={14} /></button></td>
             </tr>
           ))}
         </tbody>

@@ -96,7 +96,7 @@ export function StoreProvider({ children }) {
       const today = todayISO();
       if (prefs.overdueAlerts) {
         db.invoices.filter((i) => displayStatus(i) === 'overdue').forEach((i) => list.push({
-          id: `overdue-${i.id}`, icon: '⏰', page: 'invoices', invoiceId: i.id,
+          id: `overdue-${i.id}`, icon: 'alert', page: 'invoices', invoiceId: i.id,
           title: `Invoice ${i.number} is overdue`,
           body: `${clientById(i.clientId)?.name || 'Client'} owes ${db.settings.currency} ${invoiceBalance(i).toLocaleString('en-ZA', { minimumFractionDigits: 2 })} (due ${i.dueDate})`,
         }));
@@ -104,21 +104,21 @@ export function StoreProvider({ children }) {
       if (prefs.dueSoonAlerts) {
         db.invoices.filter((i) => i.status === 'sent' && i.dueDate && i.dueDate >= today && i.dueDate <= todayISO().slice(0, 8) + String(Number(todayISO().slice(8)) + 3).padStart(2, '0') && invoiceBalance(i) > 0)
           .forEach((i) => list.push({
-            id: `due-${i.id}`, icon: '📅', page: 'invoices', invoiceId: i.id,
+            id: `due-${i.id}`, icon: 'calendar', page: 'invoices', invoiceId: i.id,
             title: `Invoice ${i.number} due soon`,
             body: `${clientById(i.clientId)?.name || 'Client'} — due ${i.dueDate}`,
           }));
       }
       if (prefs.lowStockAlerts && stock.available < (prefs.lowStockKL || 20) * 1000) {
         list.push({
-          id: 'lowstock', icon: '💧', page: 'purchases',
+          id: 'lowstock', icon: 'drop', page: 'purchases',
           title: 'Low water stock',
           body: `Only ${(stock.available / 1000).toFixed(1)} kL available — record a purchase from a supplier.`,
         });
       }
       if (prefs.pendingAlerts) {
         db.purchases.filter((p) => p.status === 'pending').forEach((p) => list.push({
-          id: `pending-${p.id}`, icon: '🚚', page: 'purchases',
+          id: `pending-${p.id}`, icon: 'truck', page: 'purchases',
           title: `Purchase ${p.ref || ''} still pending`,
           body: `${supplierById(p.supplierId)?.name || 'Supplier'} — ${p.volumeKL} kL ordered on ${p.date}`,
         }));

@@ -27,7 +27,7 @@ export default function Suppliers() {
 
   return (
     <div>
-      <p className="muted small" style={{ marginTop: 0 }}>💧 Visionaries Water buys water from these trusted, well-known supply companies — then resells it to clients. Record purchases against each supplier to track cost and stock.</p>
+      <p className="muted small" style={{ marginTop: 0 }}>Visionaries Water buys water from these trusted, well-known supply companies — then resells it to clients. Record purchases against each supplier to track cost and stock.</p>
       <div className="toolbar">
         <input className="input search" placeholder="Search suppliers…" value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="spacer" />

@@ -1,13 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import { useStore } from '../lib/store.jsx';
 import { fmtMoney, fmtDate, fmtNum } from '../lib/utils.js';
-import { Sparkline, AreaChart, Donut, Icon, Pill } from '../components/ui.jsx';
+import { Sparkline, BarTrend, Donut, Icon, Pill } from '../components/ui.jsx';
 
 const STATUS_META = {
-  paid: { label: 'Paid', color: '#2563EB', circle: 'ic-paid', icon: 'check' },
-  sent: { label: 'Awaiting payment', color: '#38BDF8', circle: 'ic-sent', icon: 'send' },
-  overdue: { label: 'Overdue', color: 'var(--c-overdue)', textColor: 'var(--shell)', circle: 'ic-overdue', icon: 'alert' },
-  draft: { label: 'Draft', color: 'var(--c-draft)', textColor: 'var(--ink)', circle: 'ic-draft', icon: 'invoice' },
+  paid: { label: 'Paid', grad: ['#1D4ED8', '#60A5FA'], circle: 'ic-paid', icon: 'check' },
+  sent: { label: 'Awaiting payment', grad: ['#38BDF8', '#BAE6FD'], text: '#0C4A6E', circle: 'ic-sent', icon: 'send' },
+  overdue: { label: 'Overdue', grad: ['var(--c-overdue)', 'var(--c-overdue-2)'], text: 'var(--shell)', circle: 'ic-overdue', icon: 'alert' },
+  draft: { label: 'Draft', grad: ['var(--c-draft)', 'var(--c-draft-2)'], text: 'var(--ink)', circle: 'ic-draft', icon: 'invoice' },
 };
 
 const monthKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
@@ -17,6 +17,7 @@ export default function Dashboard({ go, openInvoiceForm }) {
   const { db, invoiceTotal, invoicePaid, displayStatus, clientById, stock } = useStore();
   const cur = db.settings.currency;
   const [filter, setFilter] = useState('all');
+  const [slice, setSlice] = useState(null);
 
   // 6-month window ending at the latest month with activity (never in the future)
   const months = useMemo(() => {
@@ -64,7 +65,7 @@ export default function Dashboard({ go, openInvoiceForm }) {
     return f.slice(0, 5);
   }, [db.invoices, db.payments, filter]);
 
-  const donut = Object.entries(STATUS_META).map(([k, m]) => ({ label: m.label, value: stats.counts[k], color: m.color, textColor: m.textColor }));
+  const donut = Object.entries(STATUS_META).map(([k, m]) => ({ key: k, label: m.label, value: stats.counts[k], grad: m.grad, text: m.text }));
   const donutTotal = donut.reduce((s, d) => s + d.value, 0) || 1;
   const period = `${series[0].label} ${series[0].year !== series[5].year ? series[0].year : ''} – ${series[5].label} ${series[5].year}`.replace('  ', ' ');
   const greeting = (() => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; })();
@@ -83,21 +84,21 @@ export default function Dashboard({ go, openInvoiceForm }) {
         {/* LEFT COLUMN */}
         <div className="left-column">
           <div className="metrics-grid">
-            <button className="metric-card hero" onClick={() => go('invoices')}>
+            <button className="metric-card shade-1" onClick={() => go('invoices')}>
               <div className="metric-label">Total Invoiced</div>
               <div className="metric-bottom"><div className="metric-value">{fmtMoney(stats.invoiced, cur)}</div><Sparkline values={series.map((m) => m.invoiced)} color="#FFFFFF" /></div>
             </button>
-            <button className="metric-card soft" onClick={() => go('payments')}>
+            <button className="metric-card shade-2" onClick={() => go('payments')}>
               <div className="metric-label">Collected</div>
-              <div className="metric-bottom"><div className="metric-value">{fmtMoney(stats.collected, cur)}</div><Sparkline values={series.map((m) => m.collected)} color="#2563EB" /></div>
+              <div className="metric-bottom"><div className="metric-value">{fmtMoney(stats.collected, cur)}</div><Sparkline values={series.map((m) => m.collected)} color="#FFFFFF" /></div>
             </button>
-            <button className="metric-card neutral" onClick={() => go('invoices')}>
+            <button className="metric-card shade-3" onClick={() => go('invoices')}>
               <div className="metric-label">Outstanding</div>
-              <div className="metric-bottom"><div className="metric-value">{fmtMoney(stats.outstanding, cur)}</div><Sparkline values={series.map((m) => m.outstanding)} color="var(--ink)" /></div>
+              <div className="metric-bottom"><div className="metric-value">{fmtMoney(stats.outstanding, cur)}</div><Sparkline values={series.map((m) => m.outstanding)} color="var(--spark-3)" /></div>
             </button>
-            <button className="metric-card soft" onClick={() => go('purchases')}>
+            <button className="metric-card shade-4" onClick={() => go('purchases')}>
               <div className="metric-label">Water in Stock</div>
-              <div className="metric-bottom"><div className="metric-value">{fmtNum(stock.available / 1000)} <small>kL</small></div><Sparkline values={series.map((m) => m.kl)} color="#38BDF8" /></div>
+              <div className="metric-bottom"><div className="metric-value">{fmtNum(stock.available / 1000)} <small>kL</small></div><Sparkline values={series.map((m) => m.kl)} color="var(--spark-4)" /></div>
             </button>
           </div>
 
@@ -142,15 +143,17 @@ export default function Dashboard({ go, openInvoiceForm }) {
               <h2 className="card-heading">Revenue vs Water Cost</h2>
               <span className="card-period">{period}</span>
             </div>
-            <div className="booking-chart-wrap">
-              <AreaChart
-                data={series.map((m) => ({ label: m.label, value: m.invoiced, display: `Revenue ${fmtMoney(m.invoiced, cur)}`, compare: m.cost, compareDisplay: `Water cost ${fmtMoney(m.cost, cur)}` }))}
-                compare fmtY={(v) => shortMoney(v, cur)} />
-              <div className="booking-legend">
-                <div className="legend-item-small"><span className="legend-dot-sm" style={{ backgroundColor: '#2563EB' }} />Revenue</div>
-                <div className="legend-item-small"><span className="legend-dot-sm" style={{ backgroundColor: 'var(--ink)' }} />Water cost</div>
-              </div>
-            </div>
+            <BarTrend
+              data={series.map((m) => ({ label: m.label, sub: m.year, values: { revenue: m.invoiced, cost: m.cost } }))}
+              series={[
+                { key: 'revenue', label: 'Revenue', grad: ['#3B82F6', '#1D4ED8'] },
+                { key: 'cost', label: 'Water cost', grad: ['#BAE6FD', '#38BDF8'] },
+              ]}
+              fmtY={(v) => shortMoney(v, cur)} fmtVal={(v) => fmtMoney(v, cur)}
+              footer={(d) => {
+                const m = d.values.revenue - d.values.cost;
+                return <>Margin <b style={{ color: m >= 0 ? 'var(--primary)' : 'var(--red)' }}>{fmtMoney(m, cur)}</b></>;
+              }} />
           </section>
 
           <section className="device-card">
@@ -161,13 +164,17 @@ export default function Dashboard({ go, openInvoiceForm }) {
             <div className="device-content">
               <div className="device-legend">
                 {donut.map((d) => (
-                  <div key={d.label} className="device-legend-item">
-                    <span className="device-dot" style={{ backgroundColor: d.color }} />
+                  <button key={d.key} className={`device-legend-item ${slice === d.key ? 'on' : ''} ${slice && slice !== d.key ? 'dim' : ''}`}
+                    onMouseEnter={() => setSlice(d.key)} onMouseLeave={() => setSlice(null)} onFocus={() => setSlice(d.key)} onBlur={() => setSlice(null)}
+                    onClick={() => go('invoices', null, { status: d.key })} title={`View ${d.label.toLowerCase()} invoices`}>
+                    <span className="device-dot" style={{ background: `linear-gradient(135deg, ${d.grad[0]}, ${d.grad[1]})` }} />
                     <span><b>{Math.round((d.value / donutTotal) * 100)}%</b> {d.label}</span>
-                  </div>
+                    <span className="dl-count">{d.value}</span>
+                  </button>
                 ))}
+                <span className="dl-hint">Click a status to open those invoices</span>
               </div>
-              <Donut data={donut} />
+              <Donut data={donut} active={slice} onActive={setSlice} centerLabel="Invoices" onSelect={(k) => go('invoices', null, { status: k })} />
             </div>
           </section>
         </div>

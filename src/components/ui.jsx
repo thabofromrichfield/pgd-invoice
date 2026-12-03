@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 
 /* ── brand logo (Visionaries "V" mark) ── */
 export function DropLogo({ size = 38, full = false }) {
@@ -112,10 +112,111 @@ export function AreaChart({ data, height = 215, fmtY = (v) => v, compare }) {
   );
 }
 
-/* ── donut chart ── */
-export function Donut({ data, size = 215 }) {
+/* ── interactive grouped bar chart ──
+   series: [{ key, label, grad: [from, to] }]
+   data:   [{ label, sub?, values: { [key]: number } }]
+   Hover a month for a tooltip, click to pin it, click legend items to toggle series. */
+export function BarTrend({ data, series, fmtY = (v) => v, fmtVal = (v) => v, footer, height = 240 }) {
+  const uid = useId().replace(/:/g, '');
+  const [hidden, setHidden] = useState(() => new Set());
+  const [hover, setHover] = useState(null);
+  const [pinned, setPinned] = useState(null);
+  const [grown, setGrown] = useState(false);
+  useEffect(() => { const t = requestAnimationFrame(() => setGrown(true)); return () => cancelAnimationFrame(t); }, []);
+
+  const visible = series.filter((s) => !hidden.has(s.key));
+  const rawMax = Math.max(1, ...data.flatMap((d) => visible.map((s) => d.values[s.key] || 0))) / 4;
+  const mag = 10 ** Math.floor(Math.log10(rawMax));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((v) => v >= rawMax);
+  const max = step * 4;
+
+  const W = 560, L = 50, R = 8, T = 14, B = 30;
+  const plotH = height - T - B, plotW = W - L - R;
+  const colW = plotW / Math.max(1, data.length);
+  const gap = 6;
+  const barW = Math.min(30, (colW * 0.62 - gap * (visible.length - 1)) / Math.max(1, visible.length));
+  const groupW = barW * visible.length + gap * (visible.length - 1);
+  const y = (v) => T + plotH - (v / max) * plotH;
+  const active = hover ?? pinned;
+
+  const toggle = (k) => setHidden((h) => {
+    const n = new Set(h);
+    if (n.has(k)) n.delete(k); else if (series.length - n.size > 1) n.add(k);
+    return n;
+  });
+
+  return (
+    <div className="bartrend">
+      <div className="bt-legend">
+        {series.map((s) => (
+          <button key={s.key} className={`bt-legend-item ${hidden.has(s.key) ? 'off' : ''}`} onClick={() => toggle(s.key)} title={hidden.has(s.key) ? `Show ${s.label}` : `Hide ${s.label}`}>
+            <span className="bt-swatch" style={{ background: `linear-gradient(180deg, ${s.grad[0]}, ${s.grad[1]})` }} />{s.label}
+          </button>
+        ))}
+      </div>
+      <div className="bt-plot" onMouseLeave={() => setHover(null)}>
+        <svg viewBox={`0 0 ${W} ${height}`} className="bt-svg" role="img" aria-label="Bar chart">
+          <defs>
+            {series.map((s) => (
+              <linearGradient key={s.key} id={`${uid}-${s.key}`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" style={{ stopColor: s.grad[0] }} /><stop offset="100%" style={{ stopColor: s.grad[1] }} />
+              </linearGradient>
+            ))}
+          </defs>
+          {[0, 1, 2, 3, 4].map((i) => (
+            <g key={i}>
+              <line x1={L} x2={W - R} y1={y(step * i)} y2={y(step * i)} className="bt-grid" />
+              <text x={L - 8} y={y(step * i) + 3.5} textAnchor="end" className="bt-axis">{fmtY(step * i)}</text>
+            </g>
+          ))}
+          {data.map((d, i) => {
+            const cx = L + colW * i + colW / 2;
+            const isActive = active === i;
+            return (
+              <g key={i} className={`bt-col ${active !== null && !isActive ? 'dim' : ''}`}>
+                <rect x={L + colW * i + 2} y={T} width={colW - 4} height={plotH} rx="10" className={`bt-band ${isActive ? 'on' : ''}`} />
+                {visible.map((s, j) => {
+                  const v = d.values[s.key] || 0;
+                  const h = Math.max(v > 0 ? 3 : 0, (v / max) * plotH);
+                  return (
+                    <rect key={s.key} x={cx - groupW / 2 + j * (barW + gap)} y={T + plotH - h} width={barW} height={h} rx={Math.min(7, barW / 2)}
+                      fill={`url(#${uid}-${s.key})`} className="bt-bar"
+                      style={{ transform: grown ? 'scaleY(1)' : 'scaleY(0)', transitionDelay: `${i * 45 + j * 30}ms` }} />
+                  );
+                })}
+                <text x={cx} y={height - 9} textAnchor="middle" className={`bt-axis bt-x ${isActive ? 'on' : ''}`}>{d.label}</text>
+                <rect x={L + colW * i} y={0} width={colW} height={height} fill="transparent" style={{ cursor: 'pointer' }}
+                  onMouseEnter={() => setHover(i)} onClick={() => setPinned((p) => (p === i ? null : i))} />
+              </g>
+            );
+          })}
+        </svg>
+        {active !== null && data[active] && (
+          <div className="bt-tip" style={{ left: `${((L + colW * active + colW / 2) / W) * 100}%` }}>
+            <div className="bt-tip-title">{data[active].label} {data[active].sub || ''}{pinned === active && <span className="bt-pin">pinned</span>}</div>
+            {series.map((s) => (
+              <div key={s.key} className={`bt-tip-row ${hidden.has(s.key) ? 'off' : ''}`}>
+                <span className="bt-swatch" style={{ background: `linear-gradient(180deg, ${s.grad[0]}, ${s.grad[1]})` }} />
+                <span>{s.label}</span><b>{fmtVal(data[active].values[s.key] || 0)}</b>
+              </div>
+            ))}
+            {footer && <div className="bt-tip-foot">{footer(data[active])}</div>}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ── interactive donut chart ──
+   data: [{ key, label, value, grad: [from, to], text }]  ·  hover/focus a slice to highlight, click to select */
+export function Donut({ data, size = 220, onSelect, active: activeProp, onActive, centerLabel = 'Total' }) {
+  const uid = useId().replace(/:/g, '');
+  const [hoverLocal, setHoverLocal] = useState(null);
+  const active = activeProp !== undefined ? activeProp : hoverLocal;
+  const setActive = onActive || setHoverLocal;
   const total = data.reduce((s, d) => s + d.value, 0);
-  const cx = 120, cy = 120, R = 85, r = 34;
+  const cx = 120, cy = 120, R = 92, r = 56;
   let a = -Math.PI / 2;
   const pol = (rad, ang) => [cx + rad * Math.cos(ang), cy + rad * Math.sin(ang)];
   const slices = total ? data.filter((d) => d.value > 0).map((d) => {
@@ -125,18 +226,36 @@ export function Donut({ data, size = 215 }) {
     const big = sweep > Math.PI ? 1 : 0;
     const [x0, y0] = pol(R, a0), [x1, y1] = pol(R, a1), [x2, y2] = pol(r, a1), [x3, y3] = pol(r, a0);
     const mid = (a0 + a1) / 2, [lx, ly] = pol((R + r) / 2, mid);
-    return { ...d, pct: Math.round((d.value / total) * 100), lx, ly,
+    return { ...d, pct: Math.round((d.value / total) * 100), lx, ly, dx: Math.cos(mid) * 9, dy: Math.sin(mid) * 9,
       path: `M ${x0} ${y0} A ${R} ${R} 0 ${big} 1 ${x1} ${y1} L ${x2} ${y2} A ${r} ${r} 0 ${big} 0 ${x3} ${y3} Z` };
   }) : [];
+  const cur = slices.find((s) => s.key === active);
   return (
     <div className="donut-wrap" style={{ width: size, height: size }}>
-      <svg className="donut-svg" viewBox="0 0 240 240" fill="none" role="img" aria-label="Donut chart">
-        <circle cx={cx} cy={cy} r="93" strokeWidth="6" fill="none" className="donut-ring" />
-        {slices.length === 0 && <circle cx={cx} cy={cy} r={(R + r) / 2} stroke="#E5E7EB" strokeWidth={R - r} />}
-        {slices.map((s, i) => (
-          <g key={i}><path d={s.path} style={{ fill: s.color, stroke: 'var(--donut-gap)' }} strokeWidth="2"><title>{`${s.label}: ${s.pct}%`}</title></path>
-            {s.pct >= 7 && <text x={s.lx} y={s.ly + 4.5} style={{ fill: s.textColor || '#FFFFFF' }} fontSize="13" fontWeight="600" textAnchor="middle" pointerEvents="none">{s.pct}%</text>}</g>
-        ))}
+      <svg className="donut-svg" viewBox="0 0 240 240" fill="none" role="img" aria-label="Donut chart" onMouseLeave={() => setActive(null)}>
+        <defs>
+          {data.map((d) => (
+            <linearGradient key={d.key} id={`${uid}-${d.key}`} x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" style={{ stopColor: d.grad[0] }} /><stop offset="100%" style={{ stopColor: d.grad[1] }} />
+            </linearGradient>
+          ))}
+        </defs>
+        <circle cx={cx} cy={cy} r="104" strokeWidth="5" fill="none" className="donut-ring" />
+        {slices.length === 0 && <circle cx={cx} cy={cy} r={(R + r) / 2} strokeWidth={R - r} className="donut-empty" />}
+        {slices.map((s) => {
+          const on = active === s.key;
+          return (
+            <g key={s.key} className={`donut-slice ${active && !on ? 'dim' : ''}`} tabIndex={0} role="button" aria-label={`${s.label}: ${s.value} (${s.pct}%)`}
+              style={{ transform: on ? `translate(${s.dx}px, ${s.dy}px)` : 'none' }}
+              onMouseEnter={() => setActive(s.key)} onFocus={() => setActive(s.key)} onBlur={() => setActive(null)}
+              onClick={() => onSelect && onSelect(s.key)} onKeyDown={(e) => { if (e.key === 'Enter' && onSelect) onSelect(s.key); }}>
+              <path d={s.path} fill={`url(#${uid}-${s.key})`} style={{ stroke: 'var(--donut-gap)' }} strokeWidth="2.5" />
+              {s.pct >= 8 && <text x={s.lx} y={s.ly + 4.5} style={{ fill: s.text || '#FFFFFF' }} fontSize="12.5" fontWeight="700" textAnchor="middle" pointerEvents="none">{s.pct}%</text>}
+            </g>
+          );
+        })}
+        <text x={cx} y={cy - 4} textAnchor="middle" className="donut-c-val">{cur ? cur.value : total}</text>
+        <text x={cx} y={cy + 15} textAnchor="middle" className="donut-c-lbl">{cur ? cur.label : centerLabel}</text>
       </svg>
     </div>
   );
@@ -234,7 +353,9 @@ export function SortTh({ label, k, sort, onSort, num }) {
 }
 
 /* ── horizontal bar list (legible at any width) ── */
-const BAR_COLORS = ['#2563EB', 'var(--ink)', '#38BDF8', '#1E40AF', '#60A5FA', '#94A3B8'];
+const BAR_COLORS = [
+  'linear-gradient(90deg, #1D4ED8, #60A5FA)', 'linear-gradient(90deg, #2563EB, #93C5FD)', 'linear-gradient(90deg, #0284C7, #7DD3FC)',
+  'linear-gradient(90deg, #1E40AF, #3B82F6)', 'linear-gradient(90deg, #3B82F6, #BFDBFE)', 'linear-gradient(90deg, #475569, #CBD5E1)'];
 export function BarChart({ data }) {
   const max = Math.max(1, ...data.map((d) => d.value));
   if (!data.length) return <div className="empty small">No data for this period.</div>;

@@ -22,13 +22,17 @@ clients for all the water sold on to them.
   (sidebar, sign-in screen, favicon, faded watermark at the foot of the side panel,
   "Powered by Visionaries" footer). Printed invoices carry the **water company's own**
   identity (company name + water-drop mark), not the platform logo.
-- **Palette:** white, black and water-blue (`#2563EB` / `#38BDF8`), matching the logo.
+- **Palette:** white, black and water-blue, matching the logo. Blue is applied as gradients
+  that fade from deep blue (`#1D4ED8`) into lighter water tones (`#60A5FA` → `#E0F2FE`);
+  metric/KPI cards step through progressively lighter shades.
   - **Light mode:** white-dominated, black text, blue accents.
   - **Dark mode:** black-dominated, white text, blue accents.
 - **Layout:** Plus Jakarta Sans; rounded app shell; left side panel that collapses to
   icons on desktop and slides out from the left on mobile (toggle at top-left).
 - **Dashboard:** deliberately minimal — 4 metric cards with sparklines, recent invoices
-  (filterable), Revenue vs Water Cost trend, and Invoice Status donut.
+  (filterable), an interactive Revenue vs Water Cost **bar chart** (hover for tooltips, click
+  to pin a month, click legend to toggle series) and an interactive Invoice Status donut
+  (hover to highlight, click a slice/legend item to open those invoices).
 - Line-icon set throughout (no emoji), responsive down to mobile.
 
 ## Features

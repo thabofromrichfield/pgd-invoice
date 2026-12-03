@@ -3,11 +3,11 @@ import { useStore } from '../lib/store.jsx';
 import { fmtMoney, fmtDate, calcInvoice, downloadCSV, PAY_METHODS, todayISO, uid, timeAgo } from '../lib/utils.js';
 import { Modal, Confirm, Pill, Empty, Pagination, SortTh, toast, Icon } from '../components/ui.jsx';
 
-export default function Invoices({ focusId, openInvoiceForm }) {
+export default function Invoices({ focusId, initialFilter, openInvoiceForm }) {
   const { db, add, update, remove, clientById, invoiceTotal, invoicePaid, invoiceBalance, displayStatus, logActivity } = useStore();
   const cur = db.settings.currency;
   const [q, setQ] = useState('');
-  const [filter, setFilter] = useState('all');
+  const [filter, setFilter] = useState(initialFilter || 'all');
   const [viewId, setViewId] = useState(focusId || null);
   const [payFor, setPayFor] = useState(null);
   const [confirmDel, setConfirmDel] = useState(null);

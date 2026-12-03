@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useStore } from '../lib/store.jsx';
 import { fmtMoney, fmtNum, calcInvoice, invoiceLitres, downloadCSV } from '../lib/utils.js';
-import { BarChart, AreaChart, Icon, toast } from '../components/ui.jsx';
+import { BarChart, BarTrend, toast } from '../components/ui.jsx';
 
 export default function Reports() {
   const { db, invoiceTotal, invoicePaid, displayStatus, clientById, supplierById, stock } = useStore();
@@ -65,7 +65,7 @@ export default function Reports() {
         if (days <= 30) buckets['1–30 days'] += bal; else if (days <= 60) buckets['31–60 days'] += bal; else buckets['60+ days'] += bal;
       }
     });
-    const colors = ['#93C5FD', '#3B82F6', '#1D4ED8', 'var(--ink)'];
+    const colors = ['linear-gradient(90deg, #7DD3FC, #BAE6FD)', 'linear-gradient(90deg, #3B82F6, #93C5FD)', 'linear-gradient(90deg, #1D4ED8, #60A5FA)', 'linear-gradient(90deg, var(--ink), var(--muted))'];
     return Object.entries(buckets).map(([label, value], i) => ({ label, value, display: fmtMoney(value, cur), color: colors[i] }));
   }, [db.invoices, db.payments]);
 
@@ -104,13 +104,11 @@ export default function Reports() {
       <div className="grid charts" style={{ marginTop: 18 }}>
         <div className="chart-card">
           <div className="card-head-row"><h2 className="card-heading">Revenue vs Water Cost</h2><span className="card-period">6-month trend</span></div>
-          <div className="booking-chart-wrap">
-            <AreaChart data={monthly} compare fmtY={short} />
-            <div className="booking-legend">
-              <div className="legend-item-small"><span className="legend-dot-sm" style={{ backgroundColor: '#2563EB' }} />Revenue</div>
-              <div className="legend-item-small"><span className="legend-dot-sm" style={{ backgroundColor: 'var(--ink)' }} />Water cost</div>
-            </div>
-          </div>
+          <BarTrend
+            data={monthly.map((m) => ({ label: m.label, values: { revenue: m.value, cost: m.compare } }))}
+            series={[{ key: 'revenue', label: 'Revenue', grad: ['#3B82F6', '#1D4ED8'] }, { key: 'cost', label: 'Water cost', grad: ['#BAE6FD', '#38BDF8'] }]}
+            fmtY={short} fmtVal={(v) => fmtMoney(v, cur)}
+            footer={(d) => <>Margin <b>{fmtMoney(d.values.revenue - d.values.cost, cur)}</b></>} />
         </div>
         <div className="card"><h3>Top clients by invoiced value</h3><BarChart data={topClients} /></div>
         <div className="card"><h3>Supplier spend (water bought)</h3><BarChart data={supplierSpend} /></div>

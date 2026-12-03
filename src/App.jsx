@@ -39,8 +39,8 @@ export default function App() {
   const current = hist[hist.length - 1];
   const page = current.page;
 
-  const go = (p, invoiceId = null) => {
-    setHist((h) => [...h, { page: p, invoiceId }]);
+  const go = (p, invoiceId = null, opts = {}) => {
+    setHist((h) => [...h, { page: p, invoiceId, ...opts }]);
     setDrawer(false);
   };
   const back = () => setHist((h) => (h.length > 1 ? h.slice(0, -1) : h));
@@ -135,7 +135,7 @@ export default function App() {
 
           <main className="content">
             {page === 'dashboard' && <Dashboard go={go} openInvoiceForm={openInvoiceForm} />}
-            {page === 'invoices' && <Invoices focusId={current.invoiceId} openInvoiceForm={openInvoiceForm} />}
+            {page === 'invoices' && <Invoices key={`inv-${hist.length}`} focusId={current.invoiceId} initialFilter={current.status} openInvoiceForm={openInvoiceForm} />}
             {page === 'clients' && <Clients go={go} openInvoiceForm={openInvoiceForm} />}
             {page === 'suppliers' && <Suppliers />}
             {page === 'purchases' && <Purchases />}

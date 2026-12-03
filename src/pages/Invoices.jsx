@@ -183,7 +183,7 @@ function InvoiceView({ inv, onClose, onEdit, onPay, onDuplicate, onStatus }) {
         <button className="btn small" onClick={onEdit}>Edit</button>
         <button className="btn small" onClick={onDuplicate}>Duplicate</button>
         {balance > 0 && inv.status !== 'cancelled' && <button className="btn small" onClick={onPay}>Record payment</button>}
-        {st === 'overdue' && <button className="btn small" onClick={() => { logActivity('invoice', `Payment reminder sent for invoice ${inv.number}`); toast('Reminder logged'); }}>⏰ Log reminder</button>}
+        {st === 'overdue' && <button className="btn small" onClick={() => { logActivity('invoice', `Payment reminder sent for invoice ${inv.number}`); toast('Reminder logged'); }}>Log reminder</button>}
         {st === 'draft' && <button className="btn small" onClick={() => onStatus('sent')}>Mark as sent</button>}
         {st === 'sent' && <button className="btn small" onClick={() => onStatus('cancelled')}>Cancel invoice</button>}
         {st === 'cancelled' && <button className="btn small" onClick={() => onStatus('draft')}>Restore to draft</button>}
@@ -193,7 +193,7 @@ function InvoiceView({ inv, onClose, onEdit, onPay, onDuplicate, onStatus }) {
         <div className="head">
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <span className="inv-mark"><Icon name="drop" size={24} stroke={2.2} /></span>
+              <img className="inv-logo" src={s.logo || '/logo-icon.png'} alt={`${s.companyName} logo`} />
               <div><h2>{s.companyName}</h2><div className="small muted">{s.tagline}</div></div>
             </div>
             <div className="small" style={{ marginTop: 10 }}>{s.address}<br />{s.phone} · {s.email}<br />{s.regNo} · {s.vatNo}</div>

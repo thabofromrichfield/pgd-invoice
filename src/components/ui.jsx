@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 /* ── brand logo (Visionaries "V" mark) ── */
 export function DropLogo({ size = 38, full = false }) {
@@ -295,13 +296,25 @@ export function Modal({ title, onClose, children, wide }) {
     document.addEventListener('keydown', h);
     return () => document.removeEventListener('keydown', h);
   }, [onClose]);
-  return (
+  // While any modal is open, printing outputs ONLY the modal's document (not the page behind it).
+  useEffect(() => {
+    const b = document.body;
+    b.dataset.modals = String((Number(b.dataset.modals) || 0) + 1);
+    b.classList.add('modal-open');
+    return () => {
+      const n = Math.max(0, (Number(b.dataset.modals) || 1) - 1);
+      b.dataset.modals = String(n);
+      if (!n) b.classList.remove('modal-open');
+    };
+  }, []);
+  return createPortal(
     <div className="overlay" onClick={onClose}>
       <div className={`modal ${wide ? 'wide' : ''}`} onClick={(e) => e.stopPropagation()}>
         <div className="modal-head"><h3>{title}</h3><button className="x" onClick={onClose} aria-label="Close">×</button></div>
         <div className="modal-body">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

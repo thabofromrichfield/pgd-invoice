@@ -91,6 +91,8 @@ export default function App() {
       <div className="dot-matrix-br" aria-hidden="true" />
 
       <div className="dashboard-shell">
+        {/* glass backdrop — blurred water-blue shapes the tiles float on */}
+        <div className="shell-bg" aria-hidden="true"><span className="orb o1" /><span className="orb o2" /><span className="orb o3" /><span className="orb o4" /></div>
         {/* desktop sidebar */}
         <aside className={`sidebar ${collapsed ? 'collapsed' : ''}`}>
           {brand}
@@ -176,6 +178,7 @@ function Login({ onLogin }) {
   };
   return (
     <div className="login-wrap">
+      <div className="shell-bg" aria-hidden="true"><span className="orb o1" /><span className="orb o2" /><span className="orb o3" /><span className="orb o4" /></div>
       <div className="dot-matrix-tl" aria-hidden="true" />
       <div className="dot-matrix-br" aria-hidden="true" />
       <form className="login-card" onSubmit={submit} noValidate>

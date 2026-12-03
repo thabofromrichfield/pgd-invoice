@@ -33,6 +33,11 @@ clients for all the water sold on to them.
   (filterable), an interactive Revenue vs Water Cost **bar chart** (hover for tooltips, click
   to pin a month, click legend to toggle series) and an interactive Invoice Status donut
   (hover to highlight, click a slice/legend item to open those invoices).
+- **Glassmorphism:** frosted, semi-transparent tiles (backdrop blur) floating over softly
+  animated water-blue shapes; the invoice itself stays solid paper-white.
+- **Printing:** while an invoice/statement is open, Print outputs only that document
+  (A4, one page per invoice) with the company logo (Settings → Invoice logo; defaults to
+  the Visionaries logo).
 - Line-icon set throughout (no emoji), responsive down to mobile.
 
 ## Features

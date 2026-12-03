@@ -1,4 +1,4 @@
-// ── Visionaries Water · shared utilities ────────────────────────────────
+// ── PGD Invoice System · shared utilities ───────────────────────────────
 
 export const uid = () =>
   Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
@@ -36,9 +36,9 @@ export function calcInvoice(inv, vatRate = 15) {
   return { subtotal, discountAmt, taxable, vatAmt, delivery, total };
 }
 
-/** Litres sold on an invoice (qty × litresPerUnit, default 1). */
-export function invoiceLitres(inv) {
-  return (inv.items || []).reduce((s, it) => s + (Number(it.qty) || 0) * (Number(it.litres) || 1), 0);
+/** Units sold on an invoice (sum of line quantities). */
+export function invoiceUnits(inv) {
+  return (inv.items || []).reduce((s, it) => s + (Number(it.qty) || 0), 0);
 }
 
 export function downloadCSV(filename, rows) {
@@ -85,15 +85,15 @@ export const STATUS = {
 
 export const PAY_METHODS = ['EFT', 'Debit Order', 'Card', 'Cash', 'SnapScan', 'Other'];
 
-export const WATER_PRODUCTS = [
-  { name: 'Bulk Water', unit: 'kL', litres: 1000, price: 42.50, desc: 'Bulk municipal water supplied per kilolitre' },
-  { name: 'Tanker Water Delivery', unit: 'kL', litres: 1000, price: 68.00, desc: 'Delivered by tanker to client site' },
-  { name: 'Purified Drinking Water 20L Refill', unit: 'refill', litres: 20, price: 35.00, desc: '20 litre purified drinking water refill' },
-  { name: 'Bottled Water 500ml (Case of 24)', unit: 'case', litres: 12, price: 89.00, desc: 'Case of 24 × 500ml bottled water' },
-  { name: 'Bottled Water 1.5L (Case of 12)', unit: 'case', litres: 18, price: 79.00, desc: 'Case of 12 × 1.5L bottled water' },
-  { name: 'Spring Water 5L', unit: 'bottle', litres: 5, price: 28.00, desc: '5 litre spring water bottle' },
-  { name: 'Borehole Water', unit: 'kL', litres: 1000, price: 24.00, desc: 'Treated borehole water per kilolitre' },
-  { name: 'Emergency Water Supply', unit: 'kL', litres: 1000, price: 95.00, desc: 'Priority emergency water supply per kilolitre' },
-  { name: 'Water Tanker Hire (per day)', unit: 'day', litres: 0, price: 4500.00, desc: 'Water tanker hire per day' },
-  { name: 'Delivery Fee', unit: 'delivery', litres: 0, price: 350.00, desc: 'Standard delivery fee' },
+export const PRODUCTS = [
+  { name: 'Consulting Services', unit: 'hour', price: 650.00, desc: 'Professional consulting billed per hour' },
+  { name: 'Technical Services', unit: 'hour', price: 450.00, desc: 'On-site technical services per hour' },
+  { name: 'Maintenance Contract (Monthly)', unit: 'month', price: 1800.00, desc: 'Recurring monthly maintenance contract' },
+  { name: 'Standard Installation', unit: 'install', price: 1250.00, desc: 'Standard installation job' },
+  { name: 'Equipment Rental', unit: 'day', price: 950.00, desc: 'Equipment rental per day' },
+  { name: 'Emergency Call-out', unit: 'callout', price: 750.00, desc: 'After-hours emergency call-out' },
+  { name: 'Site Inspection', unit: 'visit', price: 380.00, desc: 'On-site inspection or assessment' },
+  { name: 'Consumables Bundle', unit: 'box', price: 240.00, desc: 'Consumables bundle (box)' },
+  { name: 'Delivery & Handling', unit: 'delivery', price: 350.00, desc: 'Delivery and handling fee' },
+  { name: 'Service Level Agreement (Annual)', unit: 'year', price: 6500.00, desc: '12-month service level agreement' },
 ];

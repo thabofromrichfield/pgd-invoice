@@ -1,11 +1,11 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { seedSettings, seedSuppliers, seedClients, seedInvoices, seedPurchases, seedPayments } from './seed.js';
-import { calcInvoice, invoiceLitres, todayISO, uid } from './utils.js';
+import { calcInvoice, invoiceUnits, todayISO, uid } from './utils.js';
 
-const KEY = 'visionaries-water-v1';
+const KEY = 'pgd-invoice-v1';
 const Ctx = createContext(null);
 
-const DEFAULT_PREFS = { overdueAlerts: true, lowStockAlerts: true, pendingAlerts: true, dueSoonAlerts: true, lowStockKL: 20 };
+const DEFAULT_PREFS = { overdueAlerts: true, lowStockAlerts: true, pendingAlerts: true, dueSoonAlerts: true, lowStockUnits: 50 };
 
 function freshSeed() {
   const payments = seedPayments.map((p) => {
@@ -77,16 +77,19 @@ export function StoreProvider({ children }) {
 
     const stock = (() => {
       const bought = db.purchases.filter((p) => p.status === 'received')
-        .reduce((s, p) => s + (Number(p.volumeKL) || 0) * 1000, 0);
-      const sold = db.invoices.filter((i) => i.status !== 'cancelled' && i.status !== 'draft')
-        .reduce((s, i) => s + invoiceLitres(i), 0);
+        .reduce((s, p) => s + (Number(p.volume) || 0), 0);
+      const sold = db.invoices.filter((i) => (i.type || 'invoice') === 'invoice' && i.status !== 'cancelled' && i.status !== 'draft')
+        .reduce((s, i) => s + invoiceUnits(i), 0);
       return { bought, sold, available: bought - sold };
     })();
 
-    const nextInvoiceNumber = () => {
-      const nums = db.invoices.map((i) => parseInt(String(i.number).split('-').pop(), 10)).filter(Number.isFinite);
+    /* next document number — invoices and quotations run on separate sequences */
+    const nextNumber = (type = 'invoice') => {
+      const prefix = type === 'quote' ? (db.settings.quotePrefix || 'QT') : (db.settings.invoicePrefix || 'PGD');
+      const docs = db.invoices.filter((i) => (i.type || 'invoice') === type);
+      const nums = docs.map((i) => parseInt(String(i.number).split('-').pop(), 10)).filter(Number.isFinite);
       const n = (nums.length ? Math.max(...nums) : 0) + 1;
-      return `${db.settings.invoicePrefix}-${new Date().getFullYear()}-${String(n).padStart(3, '0')}`;
+      return `${prefix}-${new Date().getFullYear()}-${String(n).padStart(3, '0')}`;
     };
 
     /* ── notifications (derived from live data + preferences) ── */
@@ -109,18 +112,18 @@ export function StoreProvider({ children }) {
             body: `${clientById(i.clientId)?.name || 'Client'} — due ${i.dueDate}`,
           }));
       }
-      if (prefs.lowStockAlerts && stock.available < (prefs.lowStockKL || 20) * 1000) {
+      if (prefs.lowStockAlerts && stock.available < (prefs.lowStockUnits || 50)) {
         list.push({
-          id: 'lowstock', icon: 'drop', page: 'purchases',
-          title: 'Low water stock',
-          body: `Only ${(stock.available / 1000).toFixed(1)} kL available — record a purchase from a supplier.`,
+          id: 'lowstock', icon: 'alert', page: 'purchases',
+          title: 'Low stock',
+          body: `Only ${stock.available} units available — record a purchase from a supplier.`,
         });
       }
       if (prefs.pendingAlerts) {
         db.purchases.filter((p) => p.status === 'pending').forEach((p) => list.push({
           id: `pending-${p.id}`, icon: 'truck', page: 'purchases',
           title: `Purchase ${p.ref || ''} still pending`,
-          body: `${supplierById(p.supplierId)?.name || 'Supplier'} — ${p.volumeKL} kL ordered on ${p.date}`,
+          body: `${supplierById(p.supplierId)?.name || 'Supplier'} — ${p.volume} units ordered on ${p.date}`,
         }));
       }
       return list;
@@ -129,7 +132,7 @@ export function StoreProvider({ children }) {
 
     return {
       db, set, vat, invoicePaid, invoiceTotal, invoiceBalance, displayStatus,
-      clientById, supplierById, stock, nextInvoiceNumber, logActivity,
+      clientById, supplierById, stock, nextNumber, logActivity,
       notifications, unreadCount,
       markNotifRead: (id) => set((d) => ({ ...d, notifRead: [...new Set([...d.notifRead, id])] })),
       markAllNotifsRead: () => set((d) => ({ ...d, notifRead: notifications().map((n) => n.id) })),

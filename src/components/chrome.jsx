@@ -157,8 +157,8 @@ export function HelpModal({ onClose }) {
         </tbody>
       </table>
       <p className="small muted" style={{ marginTop: 14 }}>
-        Visionaries Water Invoice System — buy water from trusted suppliers (Suppliers → Purchases),
-        then invoice clients for water sold (Invoices → record payments). All data is stored locally
+        PGD Invoice System — create invoices & quotations (Invoices), record client details (Clients),
+        buy stock & services (Suppliers → Purchases), record payments and pull reports. All data is stored locally
         in your browser; use Settings → Data backup to export or restore a full copy.
       </p>
       <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn primary" onClick={onClose}>Got it</button></div>

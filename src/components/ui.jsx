@@ -1,11 +1,11 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-/* ── brand logo (Visionaries "V" mark) ── */
+/* ── brand logo (PGD mark) ── */
 export function DropLogo({ size = 38, full = false }) {
   return full
-    ? <img className="brand-logo-full" src="/logo.png" alt="Visionaries" width={size} height={size} />
-    : <img className="brand-logo" src="/logo-icon.png" alt="Visionaries" width={size} height={size} style={{ borderRadius: size * 0.24 }} />;
+    ? <img className="brand-logo-full" src="/logo.png" alt="PGD" width={size} height={size} />
+    : <img className="brand-logo" src="/logo-icon.png" alt="PGD" width={size} height={size} style={{ borderRadius: size * 0.24 }} />;
 }
 
 /* ── line icon set (stroke icons, matches design) ── */
@@ -45,6 +45,7 @@ const ICONS = {
   copy: <><rect x="9" y="9" width="12" height="12" rx="2.5" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></>,
   wallet: <><path d="M20 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-2" /><path d="M22 11h-5a2 2 0 0 0 0 4h5z" /></>,
   refresh: <><polyline points="21 4 21 10 15 10" /><path d="M20.5 15a8.5 8.5 0 1 1-2-8.9L21 10" /></>,
+  scan: <><path d="M4 8V6a2 2 0 0 1 2-2h2" /><path d="M16 4h2a2 2 0 0 1 2 2v2" /><path d="M20 16v2a2 2 0 0 1-2 2h-2" /><path d="M8 20H6a2 2 0 0 1-2-2v-2" /><line x1="4" y1="12" x2="20" y2="12" /></>,
 };
 export function Icon({ name, size = 16, stroke = 2, className = '' }) {
   return (
@@ -268,7 +269,7 @@ export function Donut({ data, size = 220, onSelect, active: activeProp, onActive
 }
 
 /* ── toast system (event based) ── */
-export function toast(msg) { window.dispatchEvent(new CustomEvent('vw-toast', { detail: msg })); }
+export function toast(msg) { window.dispatchEvent(new CustomEvent('pgd-toast', { detail: msg })); }
 export function Toasts() {
   const [items, setItems] = useState([]);
   useEffect(() => {
@@ -277,8 +278,8 @@ export function Toasts() {
       setItems((t) => [...t, { id, msg: e.detail }]);
       setTimeout(() => setItems((t) => t.filter((x) => x.id !== id)), 3200);
     };
-    window.addEventListener('vw-toast', h);
-    return () => window.removeEventListener('vw-toast', h);
+    window.addEventListener('pgd-toast', h);
+    return () => window.removeEventListener('pgd-toast', h);
   }, []);
   return <div className="toasts">{items.map((t) => <div key={t.id} className="toast">{t.msg}</div>)}</div>;
 }

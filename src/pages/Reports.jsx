@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useStore } from '../lib/store.jsx';
-import { fmtMoney, fmtNum, calcInvoice, invoiceLitres, downloadCSV } from '../lib/utils.js';
+import { fmtMoney, fmtNum, calcInvoice, invoiceUnits, downloadCSV } from '../lib/utils.js';
 import { BarChart, BarTrend, toast } from '../components/ui.jsx';
 
 export default function Reports() {
@@ -10,13 +10,13 @@ export default function Reports() {
   const [to, setTo] = useState('2026-12-31');
 
   const inRange = (d) => d >= from && d <= to;
-  const live = db.invoices.filter((i) => i.status !== 'cancelled' && inRange(i.issueDate));
+  const live = db.invoices.filter((i) => (i.type || 'invoice') === 'invoice' && i.status !== 'cancelled' && inRange(i.issueDate));
   const revenue = live.reduce((s, i) => s + invoiceTotal(i), 0);
   const collected = live.reduce((s, i) => s + invoicePaid(i.id), 0);
-  const waterCost = db.purchases.filter((p) => p.status === 'received' && inRange(p.date))
-    .reduce((s, p) => s + (Number(p.volumeKL) || 0) * (Number(p.costPerKL) || 0) + (Number(p.deliveryFee) || 0), 0);
-  const litresSold = live.reduce((s, i) => s + invoiceLitres(i), 0);
-  const margin = revenue - waterCost;
+  const stockCost = db.purchases.filter((p) => p.status === 'received' && inRange(p.date))
+    .reduce((s, p) => s + (Number(p.volume) || 0) * (Number(p.unitCost) || 0) + (Number(p.deliveryFee) || 0), 0);
+  const unitsSold = live.reduce((s, i) => s + invoiceUnits(i), 0);
+  const margin = revenue - stockCost;
 
   // 6 months ending at the latest activity inside the selected range
   const monthly = useMemo(() => {
@@ -29,8 +29,8 @@ export default function Reports() {
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
       const value = db.invoices.filter((i) => !['cancelled', 'draft'].includes(i.status) && (i.issueDate || '').startsWith(key)).reduce((s, i) => s + invoiceTotal(i), 0);
       const cost = db.purchases.filter((p) => p.status === 'received' && (p.date || '').startsWith(key))
-        .reduce((s, p) => s + (Number(p.volumeKL) || 0) * (Number(p.costPerKL) || 0) + (Number(p.deliveryFee) || 0), 0);
-      months.push({ label: d.toLocaleDateString('en-ZA', { month: 'short' }), value, display: `Revenue ${fmtMoney(value, cur)}`, compare: cost, compareDisplay: `Water cost ${fmtMoney(cost, cur)}` });
+        .reduce((s, p) => s + (Number(p.volume) || 0) * (Number(p.unitCost) || 0) + (Number(p.deliveryFee) || 0), 0);
+      months.push({ label: d.toLocaleDateString('en-ZA', { month: 'short' }), value, display: `Revenue ${fmtMoney(value, cur)}`, compare: cost, compareDisplay: `Stock cost ${fmtMoney(cost, cur)}` });
     }
     return months;
   }, [db.invoices, db.purchases, from, to]);
@@ -46,7 +46,7 @@ export default function Reports() {
   const supplierSpend = useMemo(() => {
     const map = new Map();
     db.purchases.filter((p) => p.status === 'received' && inRange(p.date)).forEach((p) => {
-      const v = (Number(p.volumeKL) || 0) * (Number(p.costPerKL) || 0) + (Number(p.deliveryFee) || 0);
+      const v = (Number(p.volume) || 0) * (Number(p.unitCost) || 0) + (Number(p.deliveryFee) || 0);
       map.set(p.supplierId, (map.get(p.supplierId) || 0) + v);
     });
     return [...map.entries()].sort((a, b) => b[1] - a[1])
@@ -70,11 +70,11 @@ export default function Reports() {
   }, [db.invoices, db.payments]);
 
   const exportSummary = () => {
-    downloadCSV('visionaries-water-report.csv', [
-      ['Visionaries Water — Report', `${from} to ${to}`],
+    downloadCSV('pgd-report.csv', [
+      ['PGD — Report', `${from} to ${to}`],
       ['Revenue invoiced', revenue.toFixed(2)], ['Collected', collected.toFixed(2)],
-      ['Water purchase cost', waterCost.toFixed(2)], ['Gross margin', margin.toFixed(2)],
-      ['Litres sold', litresSold.toFixed(0)], ['Stock available (kL)', (stock.available / 1000).toFixed(2)],
+      ['Stock purchase cost', stockCost.toFixed(2)], ['Gross margin', margin.toFixed(2)],
+      ['Units sold', unitsSold.toFixed(0)], ['Stock available (units)', stock.available.toFixed(0)],
       [], ['Top clients'], ['Client', 'Invoiced'],
       ...topClients.map((c) => [c.label, c.value.toFixed(2)]),
       [], ['Supplier spend'], ['Supplier', 'Spend'],
@@ -96,22 +96,22 @@ export default function Reports() {
       <div className="grid kpi">
         <div className="card kpi"><div className="label">Revenue (invoiced)</div><div className="value">{fmtMoney(revenue, cur)}</div></div>
         <div className="card kpi"><div className="label">Collected</div><div className="value" style={{ color: 'var(--primary)' }}>{fmtMoney(collected, cur)}</div></div>
-        <div className="card kpi"><div className="label">Water purchase cost</div><div className="value">{fmtMoney(waterCost, cur)}</div></div>
+        <div className="card kpi"><div className="label">Stock purchase cost</div><div className="value">{fmtMoney(stockCost, cur)}</div></div>
         <div className="card kpi"><div className="label">Gross margin</div><div className="value" style={{ color: margin >= 0 ? 'var(--primary)' : 'var(--red)' }}>{fmtMoney(margin, cur)}</div><div className="hint">{revenue ? Math.round((margin / revenue) * 100) : 0}% of revenue</div></div>
-        <div className="card kpi"><div className="label">Water sold</div><div className="value">{fmtNum(litresSold / 1000)} kL</div><div className="hint">{fmtNum(litresSold)} litres</div></div>
+        <div className="card kpi"><div className="label">Units sold</div><div className="value">{fmtNum(unitsSold)} units</div><div className="hint">across {live.length} invoices</div></div>
       </div>
 
       <div className="grid charts" style={{ marginTop: 18 }}>
         <div className="chart-card">
-          <div className="card-head-row"><h2 className="card-heading">Revenue vs Water Cost</h2><span className="card-period">6-month trend</span></div>
+          <div className="card-head-row"><h2 className="card-heading">Revenue vs Stock Cost</h2><span className="card-period">6-month trend</span></div>
           <BarTrend
             data={monthly.map((m) => ({ label: m.label, values: { revenue: m.value, cost: m.compare } }))}
-            series={[{ key: 'revenue', label: 'Revenue', grad: ['#3B82F6', '#1D4ED8'] }, { key: 'cost', label: 'Water cost', grad: ['#BAE6FD', '#38BDF8'] }]}
+            series={[{ key: 'revenue', label: 'Revenue', grad: ['#3B82F6', '#1D4ED8'] }, { key: 'cost', label: 'Stock cost', grad: ['#BAE6FD', '#38BDF8'] }]}
             fmtY={short} fmtVal={(v) => fmtMoney(v, cur)}
             footer={(d) => <>Margin <b>{fmtMoney(d.values.revenue - d.values.cost, cur)}</b></>} />
         </div>
         <div className="card"><h3>Top clients by invoiced value</h3><BarChart data={topClients} /></div>
-        <div className="card"><h3>Supplier spend (water bought)</h3><BarChart data={supplierSpend} /></div>
+        <div className="card"><h3>Supplier spend (stock bought)</h3><BarChart data={supplierSpend} /></div>
         <div className="card"><h3>Outstanding balance aging</h3><BarChart data={aging} /></div>
       </div>
 

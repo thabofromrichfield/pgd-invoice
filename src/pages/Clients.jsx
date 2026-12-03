@@ -37,7 +37,7 @@ export default function Clients({ go, openInvoiceForm }) {
       <div className="toolbar">
         <input className="input search" placeholder="Search clients…" value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="spacer" />
-        <button className="btn primary" onClick={() => setForm({ name: '', type: 'Commercial', contact: '', email: '', phone: '', address: '', accountNo: `VW-C${1000 + db.clients.length + 1}`, notes: '' })}>+ New client</button>
+        <button className="btn primary" onClick={() => setForm({ name: '', type: 'Commercial', contact: '', email: '', phone: '', address: '', accountNo: `PGD-C${1000 + db.clients.length + 1}`, notes: '' })}>+ New client</button>
       </div>
       <div className="card"><div className="table-wrap"><table>
         <thead><tr>
@@ -57,7 +57,7 @@ export default function Clients({ go, openInvoiceForm }) {
             <RowChev />
           </tr>
         ))}</tbody>
-      </table>{rows.length === 0 && <Empty icon="👥" title="No clients yet" hint="Add the companies and households you sell water to." />}</div>
+      </table>{rows.length === 0 && <Empty icon="👥" title="No clients yet" hint="Add the companies and people you do business with." />}</div>
       <Pagination page={page} pageSize={pageSize} total={rows.length} onPage={setPage} onPageSize={setPageSize} />
       </div>
 
@@ -135,7 +135,7 @@ function ClientForm({ initial, onClose, onSave }) {
         <div className="field"><label>Account no.</label><input className="input" value={f.accountNo} onChange={(e) => set('accountNo', e.target.value)} /></div>
       </div>
       <div className="field"><label>Address</label><input className="input" value={f.address} onChange={(e) => set('address', e.target.value)} /></div>
-      <div className="field"><label>Notes</label><input className="input" value={f.notes} onChange={(e) => set('notes', e.target.value)} placeholder="e.g. Monthly bulk water. Net 14 days." /></div>
+      <div className="field"><label>Notes</label><input className="input" value={f.notes} onChange={(e) => set('notes', e.target.value)} placeholder="e.g. Monthly services & supplies. Net 14 days." /></div>
       {err && <p className="form-error">{err}</p>}
       <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
         <button className="btn" onClick={onClose}>Cancel</button>

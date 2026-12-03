@@ -16,11 +16,11 @@ import Settings from './pages/Settings.jsx';
 
 const NAV = [
   { group: 'Main' },
-  { id: 'dashboard', label: 'Dashboard', icon: 'home', title: 'Dashboard', sub: 'Overview of water bought, sold and invoiced' },
-  { id: 'invoices', label: 'Invoices', icon: 'invoice', title: 'Invoices', sub: 'Invoice clients for all water sold' },
-  { id: 'clients', label: 'Clients', icon: 'clients', title: 'Clients', sub: 'Companies & households you sell water to' },
-  { id: 'suppliers', label: 'Suppliers', icon: 'supplier', title: 'Suppliers', sub: 'Trusted water supply companies you buy from' },
-  { id: 'purchases', label: 'Purchases', icon: 'drop', title: 'Water Purchases', sub: 'Water bought from suppliers — builds your stock' },
+  { id: 'dashboard', label: 'Dashboard', icon: 'home', title: 'Dashboard', sub: 'Overview of sales, costs and cash flow' },
+  { id: 'invoices', label: 'Invoices', icon: 'invoice', title: 'Invoices & Quotations', sub: 'Invoice clients and send quotations' },
+  { id: 'clients', label: 'Clients', icon: 'clients', title: 'Clients', sub: 'Companies & people you do business with' },
+  { id: 'suppliers', label: 'Suppliers', icon: 'supplier', title: 'Suppliers', sub: 'Suppliers you buy stock & services from' },
+  { id: 'purchases', label: 'Purchases', icon: 'truck', title: 'Purchases', sub: 'Stock bought from suppliers — builds your inventory' },
   { id: 'payments', label: 'Payments', icon: 'card', title: 'Payments', sub: 'Payments received from clients' },
   { group: 'Insights' },
   { id: 'reports', label: 'Reports', icon: 'chart', title: 'Reports', sub: 'Revenue, margins, supplier spend & aging' },
@@ -50,7 +50,7 @@ export default function App() {
   useEffect(() => { document.documentElement.dataset.theme = db.theme || 'light'; }, [db.theme]);
   // page title
   const meta = NAV.find((n) => n.id === page) || { title: 'My Profile', sub: 'Account details & security' };
-  useEffect(() => { document.title = `${meta?.title || 'Invoice System'} · Visionaries`; }, [page]);
+  useEffect(() => { document.title = `${meta?.title || 'Invoice System'} · PGD`; }, [page]);
 
   if (!db.user) return <Login onLogin={login} />;
 
@@ -75,11 +75,11 @@ export default function App() {
   const brand = (
     <div className="brand">
       <DropLogo size={38} />
-      <div className="nav-label"><div className="brand-name">Visionaries</div><div className="brand-sub" title={db.settings.companyName}>{db.settings.companyName}</div></div>
+      <div className="nav-label"><div className="brand-name">PGD</div><div className="brand-sub" title={db.settings.companyName}>{db.settings.companyName}</div></div>
     </div>
   );
 
-  // faded Visionaries mark at the foot of the panel
+  // faded brand mark at the foot of the panel
   const shapes = <div className="sidebar-mark" aria-hidden="true" />;
 
   const initials = (db.user.name || 'A').split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase();
@@ -91,7 +91,7 @@ export default function App() {
       <div className="dot-matrix-br" aria-hidden="true" />
 
       <div className="dashboard-shell">
-        {/* glass backdrop — blurred water-blue shapes the tiles float on */}
+        {/* glass backdrop — blurred blue shapes the tiles float on */}
         <div className="shell-bg" aria-hidden="true"><span className="orb o1" /><span className="orb o2" /><span className="orb o3" /><span className="orb o4" /></div>
         {/* desktop sidebar */}
         <aside className={`sidebar ${collapsed ? 'collapsed' : ''}`}>
@@ -150,7 +150,7 @@ export default function App() {
 
           <footer className="footer">
             <span>© {new Date().getFullYear()} {db.settings.companyName}</span>
-            <span>Powered by <b>VISIONARIES</b> · v3.0</span>
+            <span><b>PGD</b> Invoice System · v3.0</span>
           </footer>
         </div>
       </div>
@@ -164,7 +164,7 @@ export default function App() {
 
 function Login({ onLogin }) {
   const [name, setName] = useState('Admin User');
-  const [email, setEmail] = useState('admin@visionarieswater.co.za');
+  const [email, setEmail] = useState('admin@pgd.co.za');
   const [pw, setPw] = useState('');
   const [err, setErr] = useState('');
   const submit = (e) => {
@@ -174,7 +174,7 @@ function Login({ onLogin }) {
     if (pw.length < 4) return setErr('Password must be at least 4 characters.');
     setErr('');
     onLogin({ name, email, password: pw });
-    toast('Welcome back to Visionaries');
+    toast('Welcome back to PGD');
   };
   return (
     <div className="login-wrap">
@@ -183,11 +183,11 @@ function Login({ onLogin }) {
       <div className="dot-matrix-br" aria-hidden="true" />
       <form className="login-card" onSubmit={submit} noValidate>
         <div className="login-brand">
-          <div className="login-tile"><img src="/logo-tile.png" alt="Visionaries" width="428" height="428" decoding="async" /></div>
-          <div className="login-word" aria-hidden="true">VISIONARIES</div>
+          <div className="login-tile"><img src="/logo-tile.png" alt="PGD" width="428" height="428" decoding="async" /></div>
+          <div className="login-word" aria-hidden="true">PGD</div>
         </div>
         <h1>Welcome back</h1>
-        <div className="tag">Sign in to your Visionaries invoicing workspace</div>
+        <div className="tag">Sign in to your PGD invoicing workspace</div>
         <div className="field"><label>Full name</label><input className="input" value={name} onChange={(e) => setName(e.target.value)} /></div>
         <div className="field"><label>Email</label><input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></div>
         <div className="field"><label>Password</label><input className="input" type="password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="••••••••" /></div>

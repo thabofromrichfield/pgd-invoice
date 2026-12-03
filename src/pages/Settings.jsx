@@ -34,13 +34,13 @@ export default function Settings() {
     };
     reader.readAsDataURL(file);
   };
-  const resetLogo = () => { setF((x) => ({ ...x, logo: '' })); saveSettings({ ...f, logo: '' }); toast('Invoice logo reset to the Visionaries logo'); };
+  const resetLogo = () => { setF((x) => ({ ...x, logo: '' })); saveSettings({ ...f, logo: '' }); toast('Invoice logo reset to the default PGD logo'); };
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
 
   const save = () => { saveSettings(f); toast('Settings saved'); };
 
   const doExport = () => {
-    downloadJSON(`visionaries-water-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.parse(exportData()));
+    downloadJSON(`pgd-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.parse(exportData()));
     toast('Backup downloaded');
   };
 
@@ -50,7 +50,7 @@ export default function Settings() {
     const reader = new FileReader();
     reader.onload = () => {
       try { importData(JSON.parse(reader.result)); toast('Backup restored'); }
-      catch { toast('Could not read that file — is it a Visionaries Water backup?'); }
+      catch { toast('Could not read that file — is it a PGD backup?'); }
     };
     reader.readAsText(file);
     e.target.value = '';
@@ -70,7 +70,7 @@ export default function Settings() {
             <div className="small muted" style={{ margin: '2px 0 8px' }}>Printed at the top of every invoice and statement. PNG/JPG/SVG, square works best.</div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <button className="btn small" onClick={() => logoRef.current?.click()}>Upload logo</button>
-              {f.logo && <button className="btn small" onClick={resetLogo}>Use Visionaries logo</button>}
+              {f.logo && <button className="btn small" onClick={resetLogo}>Use default logo</button>}
             </div>
             <input ref={logoRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={onLogo} />
           </div>
@@ -95,6 +95,7 @@ export default function Settings() {
           <div className="field"><label>VAT rate %</label><input type="number" min="0" step="0.5" className="input" value={f.vatRate} onChange={(e) => set('vatRate', Number(e.target.value))} /></div>
           <div className="field"><label>Currency symbol</label><input className="input" value={f.currency} onChange={(e) => set('currency', e.target.value)} /></div>
           <div className="field"><label>Invoice prefix</label><input className="input" value={f.invoicePrefix} onChange={(e) => set('invoicePrefix', e.target.value)} /></div>
+          <div className="field"><label>Quotation prefix</label><input className="input" value={f.quotePrefix || 'QT'} onChange={(e) => set('quotePrefix', e.target.value)} /></div>
           <div className="field"><label>Payment terms (days)</label><input type="number" min="0" className="input" value={f.paymentTermsDays} onChange={(e) => set('paymentTermsDays', Number(e.target.value))} /></div>
           <div className="field"><label>Default delivery fee</label><input type="number" min="0" step="0.01" className="input" value={f.defaultDeliveryFee} onChange={(e) => set('defaultDeliveryFee', Number(e.target.value))} /></div>
         </div>
@@ -106,10 +107,10 @@ export default function Settings() {
         <p className="small muted">Choose which alerts appear in the notification bell (top-right).</p>
         <label className="switch-row"><input type="checkbox" checked={!!prefs.overdueAlerts} onChange={() => toggle('overdueAlerts')} /> Overdue invoices</label>
         <label className="switch-row"><input type="checkbox" checked={!!prefs.dueSoonAlerts} onChange={() => toggle('dueSoonAlerts')} /> Invoices due within 3 days</label>
-        <label className="switch-row"><input type="checkbox" checked={!!prefs.lowStockAlerts} onChange={() => toggle('lowStockAlerts')} /> Low water stock</label>
+        <label className="switch-row"><input type="checkbox" checked={!!prefs.lowStockAlerts} onChange={() => toggle('lowStockAlerts')} /> Low stock on hand</label>
         <label className="switch-row"><input type="checkbox" checked={!!prefs.pendingAlerts} onChange={() => toggle('pendingAlerts')} /> Pending supplier deliveries</label>
         <div className="field" style={{ maxWidth: 220, marginTop: 10 }}>
-          <label>Low stock threshold (kL)</label>
+          <label>Low stock threshold (units)</label>
           <input type="number" min="0" step="1" className="input" value={prefs.lowStockKL ?? 20} onChange={(e) => savePrefs({ lowStockKL: Number(e.target.value) })} />
         </div>
       </div>

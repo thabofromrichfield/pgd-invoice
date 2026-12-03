@@ -1,118 +1,81 @@
-# Visionaries Water — Invoice System
+# PGD — Invoice System
 
-A complete invoice system for **Visionaries Water (Pty) Ltd**, a water reseller:
-it buys water from well-known, trusted supply companies (suppliers) and invoices
-clients for all the water sold on to them.
-
-## How the business works in the system
-
-```
-💧 Buy water from trusted suppliers   (Suppliers → Purchases)
-   → 🚚 Store & distribute            (stock = bought − sold)
-   → 🧾 Invoice clients for water sold (Invoices)
-   → 💰 Get paid                       (Payments)
-```
-
-## Design
-
-- **Platform brand:** the Visionaries "V" constellation logo belongs to the *system*
-  (sidebar, sign-in screen, favicon, faded watermark at the foot of the side panel,
-  "Powered by Visionaries" footer). Printed invoices carry the **water company's own**
-  identity (company name + water-drop mark), not the platform logo.
-- **Palette:** white, black and water-blue, matching the logo. Blue is applied as gradients
-  that fade from deep blue (`#1D4ED8`) into lighter water tones (`#60A5FA` → `#E0F2FE`);
-  metric/KPI cards step through progressively lighter shades.
-  - **Light mode:** white-dominated, black text, blue accents.
-  - **Dark mode:** black-dominated, white text, blue accents.
-- **Layout:** Plus Jakarta Sans; rounded app shell; left side panel that collapses to
-  icons on desktop and slides out from the left on mobile (toggle at top-left).
-- **Dashboard:** deliberately minimal — 4 metric cards with sparklines, recent invoices
-  (filterable), an interactive Revenue vs Water Cost **bar chart** (hover for tooltips, click
-  to pin a month, click legend to toggle series) and an interactive Invoice Status donut
-  (hover to highlight, click a slice/legend item to open those invoices).
-- **Glassmorphism:** frosted, semi-transparent tiles (backdrop blur) floating over softly
-  animated water-blue shapes; the invoice itself stays solid paper-white.
-- **Printing:** while an invoice/statement is open, Print outputs only that document
-  (A4, one page per invoice) with the company logo (Settings → Invoice logo; defaults to
-  the Visionaries logo).
-- **No "Actions" columns:** tables are click-through — open an invoice, client, supplier,
-  purchase or payment by clicking its row (hover highlight + chevron). Once open, a frosted
-  pill **ActionBar** holds the primary actions (Record payment, Edit, Print / PDF…) while
-  secondary and destructive actions (Email, Duplicate, Delete…) live in the **⋮ More** menu;
-  edit forms carry a ghost Delete link in their footer.
-- **Sign-in brand:** the logo is cropped from the original artwork at full resolution
-  (sharpened, rounded-corner alpha mask) above the letter-spaced "VISIONARIES" wordmark.
-- Line-icon set throughout (no emoji), responsive down to mobile.
+A complete invoicing platform for **PGD (Pty) Ltd**: raise invoices **and quotations**,
+record client payments, buy stock & services from suppliers, track purchases and
+inventory, and pull reports — all in one clean, glassmorphic workspace with light
+and dark themes.
 
 ## Features
 
-- **Dashboard** — total invoiced, collected, outstanding/overdue, water purchase
-  cost, gross margin, revenue trend, water stock position, needs-attention list,
-  recent activity, quick actions.
-- **Invoices** — create/edit/duplicate/delete, water line items (bulk water per kL,
-  tanker delivery, 20L refills, bottled cases…), discount, VAT (15%), delivery fee,
-  statuses (draft → sent → paid / overdue / cancelled, auto-overdue), printable
-  invoice document (Print / Save as PDF), email invoice (mailto), copy summary,
-  log payment reminders, per-invoice activity timeline, record payments, CSV export,
-  sortable columns, pagination, bulk select + bulk actions (mark sent / cancel / delete).
-- **Clients** — who you sell water to, with outstanding balances, sortable/paginated
-  table, and a full client detail view with statement (all invoices, paid, balance).
-- **Suppliers** — trusted water supply companies you buy from (Rand Water,
-  Joburg Water, eThekwini, City of Cape Town, City of Tshwane, AquaPure SA,
-  PureFlow Distributors pre-seeded), with rates, spend, volume bought, and a
-  supplier detail view with purchase history.
-- **Purchases** — record water bought from suppliers (volume kL, cost/kL, delivery);
-  received purchases build stock. Stock = bought − sold, with low-stock alerts.
-- **Payments** — payments received per invoice, with methods & references; balances
-  update automatically.
-- **Reports** — revenue trend, top clients, supplier spend, outstanding aging,
-  client statement summary, CSV export, print.
-- **Activity Log** — audit trail of every create/update/delete/payment/status
-  change, filterable by type, CSV export, clearable.
-- **Notifications** — bell in the topbar with alerts for overdue invoices, invoices
-  due soon, low water stock and pending supplier deliveries; mark read / mark all
-  read; preferences in Settings.
-- **Navigation & chrome** — collapsible sidebar (desktop), slide-in drawer on
-  mobile, back button with page history, breadcrumbs, global search across
-  invoices/clients/suppliers/purchases (**Ctrl+K**), user menu (profile, settings,
-  help, sign out), dark mode, footer, **Esc** closes dialogs.
-- **Profile** — edit name/email/role, change password, sign out.
-- **Settings** — company profile & bank details printed on invoices, VAT rate,
-  currency, invoice prefix, payment terms, delivery fee, notification preferences,
-  low-stock threshold, full data backup (export/import JSON), reset to demo seed.
-- **Login** — sign-in gate with validation (demo: any credentials work,
-  password ≥ 4 characters).
-- **Validation & feedback** — inline form errors, confirm dialogs, toasts, empty
-  states on every list.
+- **Dashboard** — total invoiced, collected, outstanding, stock on hand, revenue vs
+  stock cost bar chart, interactive invoice-status donut, recent invoices, quick actions.
+- **Invoices & Quotations** — one document list with type filters:
+  - **Document type is chosen on the form** (Invoice ⇄ Quotation segmented toggle).
+  - Quotations carry their own `QT-YYYY-###` number series and "Valid until" date,
+    print with a QUOTATION header and validity note, and can be **converted to an
+    invoice in one click** (new invoice number, due date re-derived from terms).
+  - **Document numbers are editable** — every new document is pre-filled with the
+    next suggested number (PGD-YYYY-### / QT-YYYY-###), and the user can type any
+    number they want before saving. Duplicates/converts also number automatically.
+  - Water line items, discounts, VAT (15%), delivery fees, statuses
+    (draft → sent → paid / overdue / cancelled), bulk actions, CSV export, printing.
+- **Document scanning** — "Scan document" on the invoice form: upload, drag or paste
+  (Ctrl+V) a screenshot/photo of any invoice, quotation or delivery note. OCR runs
+  entirely in the browser (tesseract.js) and extracts the document number, dates,
+  client and line items. **Everything lands in a verification checklist** — the user
+  ticks/edits each field before "Apply verified details" fills the form. Nothing is
+  applied unchecked, and low-confidence scans can be rejected outright.
+- **Clients** — profiles with invoiced/outstanding KPIs, statement of documents,
+  click-a-row detail views with action bars.
+- **Suppliers** — the companies PGD buys stock & services from, with default rates
+  and full purchase history per supplier.
+- **Purchases** — record stock bought (quantity × unit cost + delivery), mark
+  received, and the **stock position** (bought / sold / available) updates live.
+- **Payments** — record payments against invoices (amount, method, reference),
+  full payment history and detail views.
+- **Reports** — date-filtered revenue, collected, stock cost, gross margin, units
+  sold, top clients, supplier spend and outstanding-balance aging charts + CSV export.
+- **Settings** — company identity (name, tagline, registration & VAT numbers,
+  banking details), invoice logo upload, invoice/quote **number prefixes**, VAT rate,
+  payment terms, delivery fee, notifications preferences, light/dark theme.
+- **System extras** — left side panel (collapsible, drawer on mobile), global search,
+  notifications with preferences, activity log, profile & password, backup
+  export/import, reset, print-only-the-open-document, glassmorphism UI.
 
-Data persists in the browser via `localStorage`. A matching production schema is in
-[`supabase/schema.sql`](supabase/schema.sql).
+## Tech
 
-## Run locally
+- **React 18 + Vite** — no backend required; data persists in `localStorage`.
+- **Supabase-ready:** `supabase/schema.sql` contains the Postgres schema mirroring
+  the app's data model for a future production deployment.
+- **OCR:** tesseract.js (WASM, loaded on demand) — images never leave the browser.
+
+## Design
+
+- **Brand:** PGD mark — a rounded blue-gradient tile with the white PGD wordmark —
+  used for the sidebar, sign-in, favicon, invoice default logo and faded sidebar
+  watermark. Palette: white, black and blue gradients fading into lighter shades.
+  - **Light mode:** white-dominated, black text, blue accents.
+  - **Dark mode:** black-dominated, white text, blue accents.
+- **Layout:** Plus Jakarta Sans; rounded app shell; left side panel that collapses
+  to icons on desktop and slides out from the left on mobile.
+- **Glassmorphism:** frosted, semi-transparent tiles floating over softly animated
+  blue shapes; printed documents stay solid paper-white.
+- **No "Actions" columns:** tables are click-through — open any document by clicking
+  its row. Primary actions sit in a frosted pill ActionBar; secondary and destructive
+  actions live in the **⋮ More** menu.
+
+## Demo data
+
+The app seeds itself with demo clients, suppliers, invoices, quotations, purchases
+and payments on first run. **Settings → Danger zone → Reset** restores the demo data
+at any time; Settings → Backup exports/imports the full dataset as JSON.
+
+## Run it
 
 ```bash
 npm install
 npm run dev      # http://localhost:5173
+npm run build    # production build in dist/
 ```
 
-## Build / deploy
-
-```bash
-npm run build    # outputs dist/ — deploy to Vercel/Netlify as a static site
-```
-
-## Project structure
-
-```
-src/
-  App.jsx                  — shell, login, navigation
-  index.css                — water-themed design system + print styles
-  lib/
-    store.jsx              — data layer (localStorage + derived totals/stock)
-    seed.js                — demo suppliers, clients, invoices, purchases
-    utils.js               — money/date formatting, invoice maths, CSV export
-  components/ui.jsx        — logo, modal, toasts, charts, pills
-  pages/                   — Dashboard, Invoices, InvoiceForm, Clients,
-                             Suppliers, Purchases, Payments, Reports, Settings
-supabase/schema.sql        — Postgres schema for production
-```
+Sign in with any name + email and a password of 4+ characters (demo build).

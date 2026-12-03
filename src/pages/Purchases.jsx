@@ -16,7 +16,7 @@ export default function Purchases() {
 
   useEffect(() => { setPage(1); }, [q, filter, pageSize]);
 
-  const totalOf = (p) => (Number(p.volumeKL) || 0) * (Number(p.costPerKL) || 0) + (Number(p.deliveryFee) || 0);
+  const totalOf = (p) => (Number(p.volume) || 0) * (Number(p.unitCost) || 0) + (Number(p.deliveryFee) || 0);
 
   const rows = useMemo(() => [...db.purchases]
     .filter((p) => {
@@ -26,8 +26,8 @@ export default function Purchases() {
       return (s?.name || '').toLowerCase().includes(q.toLowerCase()) || (p.ref || '').toLowerCase().includes(q.toLowerCase()) || (p.product || '').toLowerCase().includes(q.toLowerCase());
     })
     .sort((a, b) => {
-      const va = sort.key === 'total' ? totalOf(a) : sort.key === 'volume' ? Number(a.volumeKL) : a.date;
-      const vb = sort.key === 'total' ? totalOf(b) : sort.key === 'volume' ? Number(b.volumeKL) : b.date;
+      const va = sort.key === 'total' ? totalOf(a) : sort.key === 'volume' ? Number(a.volume) : a.date;
+      const vb = sort.key === 'total' ? totalOf(b) : sort.key === 'volume' ? Number(b.volume) : b.date;
       const cmp = typeof va === 'number' ? va - vb : String(va).localeCompare(String(vb));
       return sort.dir === 'asc' ? cmp : -cmp;
     }), [db.purchases, q, filter, sort]);
@@ -36,9 +36,9 @@ export default function Purchases() {
   const onSort = (k) => setSort((s) => (s.key === k ? { key: k, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key: k, dir: 'desc' }));
 
   const exportCSV = () => {
-    downloadCSV('visionaries-water-purchases.csv', [
-      ['Date', 'Supplier', 'Supplier Ref', 'Product', 'Volume (kL)', 'Cost / kL', 'Delivery', 'Total', 'Status'],
-      ...rows.map((p) => [p.date, supplierById(p.supplierId)?.name, p.ref, p.product, p.volumeKL, p.costPerKL, p.deliveryFee, totalOf(p).toFixed(2), p.status]),
+    downloadCSV('pgd-purchases.csv', [
+      ['Date', 'Supplier', 'Supplier Ref', 'Product', 'Volume (units)', 'Cost / unit', 'Delivery', 'Total', 'Status'],
+      ...rows.map((p) => [p.date, supplierById(p.supplierId)?.name, p.ref, p.product, p.volume, p.unitCost, p.deliveryFee, totalOf(p).toFixed(2), p.status]),
     ]);
     toast('Purchases exported to CSV');
   };
@@ -46,11 +46,11 @@ export default function Purchases() {
   return (
     <div>
       <div className="card" style={{ marginBottom: 16 }}>
-        <h3>Water stock position</h3>
+        <h3>Stock position</h3>
         <div style={{ display: 'flex', gap: 22, flexWrap: 'wrap' }}>
-          <div><div className="muted small">Bought (received)</div><div className="bold" style={{ fontSize: 20 }}>{fmtNum(stock.bought / 1000)} kL</div></div>
-          <div><div className="muted small">Sold to clients</div><div className="bold" style={{ fontSize: 20 }}>{fmtNum(stock.sold / 1000)} kL</div></div>
-          <div><div className="muted small">Available</div><div className="bold" style={{ fontSize: 20, color: stock.available < (db.prefs?.lowStockKL || 20) * 1000 ? 'var(--red)' : 'var(--green)' }}>{fmtNum(stock.available / 1000)} kL</div></div>
+          <div><div className="muted small">Bought (received)</div><div className="bold" style={{ fontSize: 20 }}>{fmtNum(stock.bought)} units</div></div>
+          <div><div className="muted small">Sold to clients</div><div className="bold" style={{ fontSize: 20 }}>{fmtNum(stock.sold)} units</div></div>
+          <div><div className="muted small">Available</div><div className="bold" style={{ fontSize: 20, color: stock.available < (db.prefs?.lowStockUnits || 50) ? 'var(--red)' : 'var(--green)' }}>{fmtNum(stock.available)} units</div></div>
         </div>
         <div className="stockbar" style={{ marginTop: 10 }}><div style={{ width: `${stock.bought ? Math.min(100, (stock.available / stock.bought) * 100) : 0}%` }} /></div>
       </div>
@@ -64,7 +64,7 @@ export default function Purchases() {
         </div>
         <div className="spacer" />
         <button className="btn" onClick={exportCSV}>Export CSV</button>
-        <button className="btn primary" onClick={() => setForm({ supplierId: db.suppliers[0]?.id || '', date: todayISO(), ref: '', product: 'Bulk Water', volumeKL: 100, costPerKL: db.suppliers[0]?.ratePerKL || 20, deliveryFee: 1200, status: 'received', notes: '' })}>+ Record purchase</button>
+        <button className="btn primary" onClick={() => setForm({ supplierId: db.suppliers[0]?.id || '', date: todayISO(), ref: '', product: '', volume: 100, unitCost: db.suppliers[0]?.defaultRate || 50, deliveryFee: 350, status: 'received', notes: '' })}>+ Record purchase</button>
       </div>
 
       <div className="card"><div className="table-wrap"><table>
@@ -72,7 +72,7 @@ export default function Purchases() {
           <SortTh label="Date" k="date" sort={sort} onSort={onSort} />
           <th>Supplier</th><th>Product</th>
           <SortTh label="Volume" k="volume" sort={sort} onSort={onSort} num />
-          <th className="num">Cost / kL</th>
+          <th className="num">Cost / unit</th>
           <SortTh label="Total cost" k="total" sort={sort} onSort={onSort} num />
           <th>Status</th><th className="chev-cell" aria-label="Open" />
         </tr></thead>
@@ -81,14 +81,14 @@ export default function Purchases() {
             <td><span className="row-title">{fmtDate(p.date)}</span><div className="small muted">{p.ref}</div></td>
             <td>{supplierById(p.supplierId)?.name || '—'}</td>
             <td>{p.product}</td>
-            <td className="num">{fmtNum(p.volumeKL)} kL</td>
-            <td className="num">{fmtMoney(p.costPerKL, cur)}</td>
+            <td className="num">{fmtNum(p.volume)} units</td>
+            <td className="num">{fmtMoney(p.unitCost, cur)}</td>
             <td className="num bold">{fmtMoney(totalOf(p), cur)}</td>
             <td><Pill status={p.status} /></td>
             <RowChev />
           </tr>
         ))}</tbody>
-      </table>{rows.length === 0 && <Empty icon="💧" title="No purchases recorded" hint="Record water bought from your suppliers to build stock." />}</div>
+      </table>{rows.length === 0 && <Empty icon="📦" title="No purchases recorded" hint="Record stock bought from your suppliers to build inventory." />}</div>
       <Pagination page={page} pageSize={pageSize} total={rows.length} onPage={setPage} onPageSize={setPageSize} />
       </div>
 
@@ -107,24 +107,24 @@ function PurchaseForm({ initial, onClose, onSave, onDelete }) {
   const [f, setF] = useState(initial);
   const [err, setErr] = useState('');
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
-  const total = (Number(f.volumeKL) || 0) * (Number(f.costPerKL) || 0) + (Number(f.deliveryFee) || 0);
+  const total = (Number(f.volume) || 0) * (Number(f.unitCost) || 0) + (Number(f.deliveryFee) || 0);
   const save = () => {
     if (!f.supplierId) { setErr('Please choose a supplier.'); return; }
-    if (Number(f.volumeKL) <= 0) { setErr('Volume must be greater than zero.'); return; }
+    if (Number(f.volume) <= 0) { setErr('Quantity must be greater than zero.'); return; }
     onSave(f);
   };
   return (
-    <Modal title={initial.id ? 'Edit purchase' : 'Record water purchase'} onClose={onClose}>
+    <Modal title={initial.id ? 'Edit purchase' : 'Record purchase'} onClose={onClose}>
       <div className="form-grid">
-        <div className="field"><label>Supplier (water source)</label>
-          <select className="input" value={f.supplierId} onChange={(e) => { const s = db.suppliers.find((x) => x.id === e.target.value); set('supplierId', e.target.value); if (s) set('costPerKL', s.ratePerKL); }}>
+        <div className="field"><label>Supplier</label>
+          <select className="input" value={f.supplierId} onChange={(e) => { const s = db.suppliers.find((x) => x.id === e.target.value); set('supplierId', e.target.value); if (s) set('unitCost', s.defaultRate); }}>
             {db.suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select></div>
         <div className="field"><label>Date</label><input type="date" className="input" value={f.date} onChange={(e) => set('date', e.target.value)} /></div>
         <div className="field"><label>Supplier invoice / ref</label><input className="input" value={f.ref} onChange={(e) => set('ref', e.target.value)} placeholder="RW-INV-88412" /></div>
         <div className="field"><label>Product</label><input className="input" value={f.product} onChange={(e) => set('product', e.target.value)} /></div>
-        <div className="field"><label>Volume (kL)</label><input type="number" min="0" step="any" className="input" value={f.volumeKL} onChange={(e) => set('volumeKL', Number(e.target.value))} /></div>
-        <div className="field"><label>Cost per kL</label><input type="number" min="0" step="0.01" className="input" value={f.costPerKL} onChange={(e) => set('costPerKL', Number(e.target.value))} /></div>
+        <div className="field"><label>Quantity (units)</label><input type="number" min="0" step="any" className="input" value={f.volume} onChange={(e) => set('volume', Number(e.target.value))} /></div>
+        <div className="field"><label>Cost per unit</label><input type="number" min="0" step="0.01" className="input" value={f.unitCost} onChange={(e) => set('unitCost', Number(e.target.value))} /></div>
         <div className="field"><label>Delivery fee</label><input type="number" min="0" step="0.01" className="input" value={f.deliveryFee} onChange={(e) => set('deliveryFee', Number(e.target.value))} /></div>
         <div className="field"><label>Status</label><select className="input" value={f.status} onChange={(e) => set('status', e.target.value)}><option value="received">Received</option><option value="pending">Pending</option><option value="cancelled">Cancelled</option></select></div>
       </div>

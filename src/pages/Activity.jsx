@@ -23,7 +23,7 @@ export default function Activity() {
   const pageRows = rows.slice((page - 1) * pageSize, page * pageSize);
 
   const exportCSV = () => {
-    downloadCSV('visionaries-water-activity.csv', [
+    downloadCSV('pgd-activity.csv', [
       ['When', 'Type', 'Event'],
       ...rows.map((a) => [a.at, a.kind, a.message]),
     ]);

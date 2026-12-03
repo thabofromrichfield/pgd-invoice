@@ -37,25 +37,25 @@ export default function Dashboard({ go, openInvoiceForm }) {
     const invoiced = db.invoices.filter((i) => i.status !== 'cancelled' && i.status !== 'draft' && (i.issueDate || '').startsWith(m.key)).reduce((s, i) => s + invoiceTotal(i), 0);
     const collected = db.payments.filter((p) => (p.date || '').startsWith(m.key)).reduce((s, p) => s + (Number(p.amount) || 0), 0);
     const bought = db.purchases.filter((p) => p.status === 'received' && (p.date || '').startsWith(m.key));
-    const cost = bought.reduce((s, p) => s + (Number(p.volumeKL) || 0) * (Number(p.costPerKL) || 0) + (Number(p.deliveryFee) || 0), 0);
-    const kl = bought.reduce((s, p) => s + (Number(p.volumeKL) || 0), 0);
+    const cost = bought.reduce((s, p) => s + (Number(p.volume) || 0) * (Number(p.unitCost) || 0) + (Number(p.deliveryFee) || 0), 0);
+    const units = bought.reduce((s, p) => s + (Number(p.volume) || 0), 0);
     const outstanding = db.invoices.filter((i) => ['sent', 'overdue'].includes(displayStatus(i)) && (i.issueDate || '') <= `${m.key}-31`)
       .reduce((s, i) => s + Math.max(0, invoiceTotal(i) - invoicePaid(i.id)), 0);
-    return { ...m, invoiced, collected, cost, kl, outstanding };
+    return { ...m, invoiced, collected, cost, units, outstanding };
   }), [months, db.invoices, db.payments, db.purchases]);
 
   const stats = useMemo(() => {
-    const live = db.invoices.filter((i) => !['cancelled', 'draft'].includes(i.status));
+    const live = db.invoices.filter((i) => (i.type || 'invoice') === 'invoice' && !['cancelled', 'draft'].includes(i.status));
     const invoiced = live.reduce((s, i) => s + invoiceTotal(i), 0);
     const collected = live.reduce((s, i) => s + invoicePaid(i.id), 0);
     const outstanding = live.reduce((s, i) => s + Math.max(0, invoiceTotal(i) - invoicePaid(i.id)), 0);
     const counts = { paid: 0, sent: 0, overdue: 0, draft: 0 };
-    db.invoices.forEach((i) => { const st = displayStatus(i); if (counts[st] !== undefined) counts[st] += 1; });
+    db.invoices.filter((i) => (i.type || 'invoice') === 'invoice').forEach((i) => { const st = displayStatus(i); if (counts[st] !== undefined) counts[st] += 1; });
     return { invoiced, collected, outstanding, counts };
   }, [db.invoices, db.payments]);
 
   const recent = useMemo(() => {
-    const list = [...db.invoices].filter((i) => i.status !== 'cancelled').sort((a, b) => (b.issueDate || '').localeCompare(a.issueDate || ''));
+    const list = [...db.invoices].filter((i) => (i.type || 'invoice') === 'invoice' && i.status !== 'cancelled').sort((a, b) => (b.issueDate || '').localeCompare(a.issueDate || ''));
     const f = list.filter((i) => {
       const st = displayStatus(i);
       if (filter === 'unpaid') return st === 'sent' || st === 'overdue';
@@ -75,7 +75,7 @@ export default function Dashboard({ go, openInvoiceForm }) {
       <div className="dash-hello">
         <div>
           <h1>{greeting}, {(db.user?.name || '').split(' ')[0]}</h1>
-          <p>Here's how Visionaries Water is performing.</p>
+          <p>Here's how your business is performing.</p>
         </div>
         <button className="btn primary" onClick={() => openInvoiceForm(null)}><Icon name="plus" size={15} /> New invoice</button>
       </div>
@@ -97,8 +97,8 @@ export default function Dashboard({ go, openInvoiceForm }) {
               <div className="metric-bottom"><div className="metric-value">{fmtMoney(stats.outstanding, cur)}</div><Sparkline values={series.map((m) => m.outstanding)} color="var(--spark-3)" /></div>
             </button>
             <button className="metric-card shade-4" onClick={() => go('purchases')}>
-              <div className="metric-label">Water in Stock</div>
-              <div className="metric-bottom"><div className="metric-value">{fmtNum(stock.available / 1000)} <small>kL</small></div><Sparkline values={series.map((m) => m.kl)} color="var(--spark-4)" /></div>
+              <div className="metric-label">Stock on Hand</div>
+              <div className="metric-bottom"><div className="metric-value">{fmtNum(stock.available)} <small>units</small></div><Sparkline values={series.map((m) => m.units)} color="var(--spark-4)" /></div>
             </button>
           </div>
 
@@ -140,14 +140,14 @@ export default function Dashboard({ go, openInvoiceForm }) {
         <div className="right-column">
           <section className="chart-card">
             <div className="card-head-row">
-              <h2 className="card-heading">Revenue vs Water Cost</h2>
+              <h2 className="card-heading">Revenue vs Stock Cost</h2>
               <span className="card-period">{period}</span>
             </div>
             <BarTrend
               data={series.map((m) => ({ label: m.label, sub: m.year, values: { revenue: m.invoiced, cost: m.cost } }))}
               series={[
                 { key: 'revenue', label: 'Revenue', grad: ['#3B82F6', '#1D4ED8'] },
-                { key: 'cost', label: 'Water cost', grad: ['#BAE6FD', '#38BDF8'] },
+                { key: 'cost', label: 'Stock cost', grad: ['#BAE6FD', '#38BDF8'] },
               ]}
               fmtY={(v) => shortMoney(v, cur)} fmtVal={(v) => fmtMoney(v, cur)}
               footer={(d) => {
@@ -159,7 +159,7 @@ export default function Dashboard({ go, openInvoiceForm }) {
           <section className="device-card">
             <div className="card-head-row">
               <h2 className="card-heading">Invoice Status</h2>
-              <span className="card-period">{db.invoices.filter((i) => i.status !== 'cancelled').length} invoices</span>
+              <span className="card-period">{db.invoices.filter((i) => (i.type || 'invoice') === 'invoice' && i.status !== 'cancelled').length} invoices</span>
             </div>
             <div className="device-content">
               <div className="device-legend">

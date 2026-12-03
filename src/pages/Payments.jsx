@@ -26,7 +26,7 @@ export default function Payments() {
   const total = rows.reduce((s, p) => s + (Number(p.amount) || 0), 0);
 
   const exportCSV = () => {
-    downloadCSV('visionaries-water-payments.csv', [
+    downloadCSV('pgd-payments.csv', [
       ['Date', 'Invoice', 'Client', 'Amount', 'Method', 'Reference', 'Notes'],
       ...rows.map((p) => { const inv = db.invoices.find((i) => i.id === p.invoiceId); return [p.date, inv?.number, clientById(inv?.clientId)?.name, p.amount, p.method, p.reference, p.notes]; }),
     ]);

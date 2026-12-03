@@ -1,17 +1,138 @@
 import React, { useEffect, useRef, useState } from 'react';
 
-/* ── brand droplet logo ── */
-export function DropLogo({ size = 38 }) {
+/* ── brand logo (Visionaries "V" mark) ── */
+export function DropLogo({ size = 38, full = false }) {
+  return full
+    ? <img className="brand-logo-full" src="/logo.png" alt="Visionaries" width={size} height={size} />
+    : <img className="brand-logo" src="/logo-icon.png" alt="Visionaries" width={size} height={size} style={{ borderRadius: size * 0.24 }} />;
+}
+
+/* ── line icon set (stroke icons, matches design) ── */
+const ICONS = {
+  home: <path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V9.5z" />,
+  invoice: <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="8" y1="13" x2="16" y2="13" /><line x1="8" y1="17" x2="13" y2="17" /></>,
+  clients: <><rect x="4" y="2" width="16" height="20" rx="2" /><circle cx="12" cy="10" r="2.5" /><path d="M8 17c0-2 1.8-3 4-3s4 1 4 3" /><line x1="2" y1="7" x2="4" y2="7" /><line x1="2" y1="12" x2="4" y2="12" /><line x1="2" y1="17" x2="4" y2="17" /></>,
+  supplier: <><path d="M3 21V9l6 4V9l6 4V5l6 3v13z" /><line x1="3" y1="21" x2="21" y2="21" /></>,
+  drop: <path d="M12 2.5s-6.5 7.2-6.5 11.8a6.5 6.5 0 0 0 13 0C18.5 9.7 12 2.5 12 2.5z" />,
+  card: <><rect x="2" y="5" width="20" height="14" rx="2.5" /><line x1="2" y1="10" x2="22" y2="10" /><line x1="6" y1="15" x2="10" y2="15" /></>,
+  chart: <><line x1="4" y1="20" x2="20" y2="20" /><rect x="6" y="11" width="3" height="6" rx="1" /><rect x="11" y="7" width="3" height="10" rx="1" /><rect x="16" y="4" width="3" height="13" rx="1" /></>,
+  clock: <><circle cx="12" cy="12" r="9" /><polyline points="12 7 12 12 15.5 14" /></>,
+  settings: <><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></>,
+  bell: <><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.7 21a2 2 0 0 1-3.4 0" /></>,
+  search: <><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.6" y2="16.6" /></>,
+  back: <><line x1="19" y1="12" x2="5" y2="12" /><polyline points="12 19 5 12 12 5" /></>,
+  moon: <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />,
+  sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></>,
+  plus: <><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></>,
+  check: <polyline points="20 6 9 17 4 12" />,
+  calendar: <><rect x="3" y="4" width="18" height="18" rx="2.5" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></>,
+  send: <><line x1="22" y1="2" x2="11" y2="13" /><polygon points="22 2 15 22 11 13 2 9 22 2" /></>,
+  alert: <><circle cx="12" cy="12" r="9" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" /></>,
+  x: <><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></>,
+  trash: <><polyline points="3 6 5 6 21 6" /><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" /><path d="M10 11v6M14 11v6" /><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" /></>,
+  edit: <><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></>,
+  eye: <><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z" /><circle cx="12" cy="12" r="3" /></>,
+  arrow: <><line x1="5" y1="12" x2="19" y2="12" /><polyline points="12 5 19 12 12 19" /></>,
+};
+export function Icon({ name, size = 16, stroke = 2, className = '' }) {
   return (
-    <svg className="drop" width={size} height={size} viewBox="0 0 100 100" aria-hidden="true">
-      <defs>
-        <linearGradient id="vwg" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#38bdf8" /><stop offset="100%" stopColor="#0284c7" />
-        </linearGradient>
-      </defs>
-      <path d="M50 4 C50 4 14 46 14 66 a36 36 0 0 0 72 0 C86 46 50 4 50 4Z" fill="url(#vwg)" />
-      <path d="M32 62 a18 18 0 0 0 14 18" stroke="#e0f2fe" strokeWidth="6" strokeLinecap="round" fill="none" opacity=".85" />
+    <svg className={`ico-svg ${className}`} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{ICONS[name] || ICONS.home}</svg>
+  );
+}
+
+/* smooth curve through points (Catmull-Rom → Bézier) */
+export function smoothPath(pts) {
+  if (!pts.length) return '';
+  if (pts.length === 1) return `M ${pts[0][0]} ${pts[0][1]}`;
+  let d = `M ${pts[0][0]} ${pts[0][1]}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+    const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    d += ` C ${c1[0].toFixed(1)} ${c1[1].toFixed(1)}, ${c2[0].toFixed(1)} ${c2[1].toFixed(1)}, ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
+  }
+  return d;
+}
+
+/* ── metric sparkline ── */
+export function Sparkline({ values, color = '#3B66F5' }) {
+  const v = values.length ? values : [0, 0];
+  const max = Math.max(...v), min = Math.min(...v), range = max - min || 1;
+  const pts = v.map((x, i) => [3 + (i * 64) / Math.max(1, v.length - 1), 23 - ((x - min) / range) * 17]);
+  return (
+    <svg className="sparkline-svg" viewBox="0 0 70 28" fill="none" aria-hidden="true">
+      <path d={smoothPath(pts)} style={{ stroke: color }} strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
+  );
+}
+
+/* ── smooth gradient area chart with up to two series ── */
+export function AreaChart({ data, height = 215, fmtY = (v) => v, compare }) {
+  const all = data.flatMap((d) => [d.value, compare ? d.compare || 0 : 0]);
+  const raw = Math.max(1, ...all) / 4;
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const niceStep = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((v) => v >= raw);
+  const max = niceStep * 4;
+  const W = 385, L = 54, R = 20, T = 30, B = 45;
+  const step = data.length > 1 ? (W - L - R) / (data.length - 1) : 0;
+  const y = (v) => T + (1 - v / max) * (height - T - B);
+  const pts = data.map((d, i) => [L + i * step, y(d.value)]);
+  const cpts = compare ? data.map((d, i) => [L + i * step, y(d.compare || 0)]) : [];
+  const line = smoothPath(pts);
+  const base = height - B;
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map((t) => max * t);
+  const peak = pts.reduce((m, p, i) => (data[i].value >= data[m].value ? i : m), 0);
+  return (
+    <svg className="booking-svg" viewBox={`0 0 ${W} ${height}`} fill="none" role="img" aria-label="Trend chart">
+      <defs>
+        <linearGradient id="vwLine" x1="0" y1="1" x2="1" y2="0"><stop offset="0%" stopColor="#F8C24E" /><stop offset="45%" stopColor="#F6922B" /><stop offset="100%" stopColor="#F25C19" /></linearGradient>
+        <linearGradient id="vwArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#F58229" stopOpacity=".42" /><stop offset="65%" stopColor="#F8B168" stopOpacity=".14" /><stop offset="100%" stopColor="#F8B168" stopOpacity="0" /></linearGradient>
+      </defs>
+      {ticks.map((t, i) => (
+        <g key={i}>
+          <line x1={L - 4} x2={W - R} y1={y(t)} y2={y(t)} stroke="currentColor" strokeOpacity=".07" />
+          <text x={L - 10} y={y(t) + 3.5} fill="#8C95A6" fontSize="10" fontWeight="500" textAnchor="end">{fmtY(t)}</text>
+        </g>
+      ))}
+      {data.map((d, i) => <text key={i} x={L + i * step} y={height - 22} fill="#6F7785" fontSize="10.5" fontWeight="500" textAnchor="middle">{d.label}</text>)}
+      {pts.length > 1 && <path d={`${line} L ${pts[pts.length - 1][0]} ${base} L ${pts[0][0]} ${base} Z`} fill="url(#vwArea)" />}
+      {compare && cpts.length > 1 && <path d={smoothPath(cpts)} stroke="#3B66F5" strokeWidth="2" strokeDasharray="5 5" strokeLinecap="round" />}
+      <path d={line} stroke="url(#vwLine)" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" />
+      {pts.map((p, i) => <circle key={i} cx={p[0]} cy={p[1]} r="9" fill="transparent"><title>{`${data[i].label}: ${data[i].display ?? data[i].value}${compare ? ` · ${data[i].compareDisplay ?? data[i].compare}` : ''}`}</title></circle>)}
+      {pts.length > 0 && <circle cx={pts[peak][0]} cy={pts[peak][1]} r="4.4" fill="#FFFFFF" stroke="#F7B93E" strokeWidth="2.2" pointerEvents="none" />}
+      {compare && cpts.length > 0 && <circle cx={cpts[cpts.length - 1][0]} cy={cpts[cpts.length - 1][1]} r="4.2" fill="#3B66F5" stroke="#FFFFFF" strokeWidth="1.8" />}
+    </svg>
+  );
+}
+
+/* ── donut chart ── */
+export function Donut({ data, size = 215 }) {
+  const total = data.reduce((s, d) => s + d.value, 0);
+  const cx = 120, cy = 120, R = 85, r = 34;
+  let a = -Math.PI / 2;
+  const pol = (rad, ang) => [cx + rad * Math.cos(ang), cy + rad * Math.sin(ang)];
+  const slices = total ? data.filter((d) => d.value > 0).map((d) => {
+    const sweep = (d.value / total) * Math.PI * 2;
+    const a0 = a, a1 = a + Math.min(sweep, Math.PI * 2 - 0.0001);
+    a += sweep;
+    const big = sweep > Math.PI ? 1 : 0;
+    const [x0, y0] = pol(R, a0), [x1, y1] = pol(R, a1), [x2, y2] = pol(r, a1), [x3, y3] = pol(r, a0);
+    const mid = (a0 + a1) / 2, [lx, ly] = pol((R + r) / 2, mid);
+    return { ...d, pct: Math.round((d.value / total) * 100), lx, ly,
+      path: `M ${x0} ${y0} A ${R} ${R} 0 ${big} 1 ${x1} ${y1} L ${x2} ${y2} A ${r} ${r} 0 ${big} 0 ${x3} ${y3} Z` };
+  }) : [];
+  return (
+    <div className="donut-wrap" style={{ width: size, height: size }}>
+      <svg className="donut-svg" viewBox="0 0 240 240" fill="none" role="img" aria-label="Donut chart">
+        <circle cx={cx} cy={cy} r="93" stroke="#E0F2F7" strokeWidth="6" fill="none" className="donut-ring" />
+        {slices.length === 0 && <circle cx={cx} cy={cy} r={(R + r) / 2} stroke="#E5E7EB" strokeWidth={R - r} />}
+        {slices.map((s, i) => (
+          <g key={i}><path d={s.path} style={{ fill: s.color, stroke: 'var(--donut-gap)' }} strokeWidth="2"><title>{`${s.label}: ${s.pct}%`}</title></path>
+            {s.pct >= 7 && <text x={s.lx} y={s.ly + 4.5} fill="#FFFFFF" fontSize="13" fontWeight="600" textAnchor="middle" pointerEvents="none">{s.pct}%</text>}</g>
+        ))}
+      </svg>
+    </div>
   );
 }
 
@@ -106,24 +227,20 @@ export function SortTh({ label, k, sort, onSort, num }) {
   );
 }
 
-/* ── simple SVG bar chart ── */
-export function BarChart({ data, height = 180 }) {
+/* ── horizontal bar list (legible at any width) ── */
+const BAR_COLORS = ['#3B66F5', '#F7A928', '#F05A28', '#1D2432', '#2ECC71', '#8B5CF6'];
+export function BarChart({ data }) {
   const max = Math.max(1, ...data.map((d) => d.value));
-  const w = 560, pad = 8, bw = Math.max(10, (w - pad * 2) / Math.max(1, data.length) - 10);
+  if (!data.length) return <div className="empty small">No data for this period.</div>;
   return (
-    <svg viewBox={`0 0 ${w} ${height}`} width="100%" height={height} role="img" aria-label="Bar chart">
-      {data.map((d, i) => {
-        const h = (d.value / max) * (height - 42);
-        const x = pad + i * ((w - pad * 2) / Math.max(1, data.length)) + 5;
-        return (
-          <g key={i}>
-            <rect x={x} y={height - 24 - h} width={bw} height={h} rx="5" fill={d.color || '#0ea5e9'} />
-            <text x={x + bw / 2} y={height - 8} textAnchor="middle" fontSize="10" fill="#5b7a93">{d.label}</text>
-            <title>{`${d.label}: ${d.display ?? d.value}`}</title>
-          </g>
-        );
-      })}
-    </svg>
+    <div className="hbars">
+      {data.map((d, i) => (
+        <div key={i} className="hbar" title={`${d.label}: ${d.display ?? d.value}`}>
+          <div className="hbar-top"><span className="hbar-label">{d.label}</span><span className="hbar-val">{d.display ?? d.value}</span></div>
+          <div className="hbar-track"><div className="hbar-fill" style={{ width: `${Math.max(d.value > 0 ? 2 : 0, (d.value / max) * 100)}%`, background: d.color || BAR_COLORS[i % BAR_COLORS.length] }} /></div>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -139,13 +256,13 @@ export function LineChart({ data, height = 200 }) {
     <svg viewBox={`0 0 ${w} ${height}`} width="100%" height={height} role="img" aria-label="Line chart">
       <defs>
         <linearGradient id="vwarea" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#0ea5e9" stopOpacity=".35" /><stop offset="100%" stopColor="#0ea5e9" stopOpacity="0" />
+          <stop offset="0%" stopColor="#3B66F5" stopOpacity=".28" /><stop offset="100%" stopColor="#3B66F5" stopOpacity="0" />
         </linearGradient>
       </defs>
       {pts.length > 0 && <polygon points={area} fill="url(#vwarea)" />}
-      {pts.length > 0 && <polyline points={line} fill="none" stroke="#0ea5e9" strokeWidth="2.5" strokeLinejoin="round" />}
-      {pts.map((p, i) => <circle key={i} cx={p[0]} cy={p[1]} r="3.5" fill="#0284c7"><title>{`${data[i].label}: ${data[i].display ?? data[i].value}`}</title></circle>)}
-      {data.map((d, i) => <text key={i} x={padL + i * step} y={height - 6} textAnchor="middle" fontSize="10" fill="#5b7a93">{d.label}</text>)}
+      {pts.length > 0 && <polyline points={line} fill="none" stroke="#3B66F5" strokeWidth="2.5" strokeLinejoin="round" />}
+      {pts.map((p, i) => <circle key={i} cx={p[0]} cy={p[1]} r="3.5" fill="#2554D9"><title>{`${data[i].label}: ${data[i].display ?? data[i].value}`}</title></circle>)}
+      {data.map((d, i) => <text key={i} x={padL + i * step} y={height - 6} textAnchor="middle" fontSize="10" fill="#8C95A6">{d.label}</text>)}
     </svg>
   );
 }

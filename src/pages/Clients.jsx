@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../lib/store.jsx';
 import { fmtMoney, fmtDate, uid } from '../lib/utils.js';
-import { Modal, Confirm, Empty, Pagination, SortTh, Pill, toast } from '../components/ui.jsx';
+import { Modal, Confirm, Empty, Pagination, SortTh, Pill, toast, Icon } from '../components/ui.jsx';
 
 export default function Clients({ go, openInvoiceForm }) {
   const { db, add, update, remove, invoiceTotal, invoicePaid, displayStatus } = useStore();
@@ -55,9 +55,9 @@ export default function Clients({ go, openInvoiceForm }) {
             <td className="num">{countOf(c.id)}</td>
             <td className="num bold" style={{ color: balanceOf(c.id) > 0 ? 'var(--amber)' : 'var(--green)' }}>{fmtMoney(balanceOf(c.id), cur)}</td>
             <td><div className="row-actions">
-              <button className="btn small" onClick={() => setDetail(c)}>View</button>
-              <button className="btn small" onClick={() => setForm(c)}>Edit</button>
-              <button className="btn small danger" onClick={() => setDel(c)}>Delete</button>
+              <button className="act-btn" title="View" aria-label="View" onClick={() => setDetail(c)}><Icon name="eye" size={15} /></button>
+              <button className="act-btn" title="Edit" aria-label="Edit" onClick={() => setForm(c)}><Icon name="edit" size={15} /></button>
+              <button className="act-btn danger" title="Delete" aria-label="Delete" onClick={() => setDel(c)}><Icon name="trash" size={15} /></button>
             </div></td>
           </tr>
         ))}</tbody>

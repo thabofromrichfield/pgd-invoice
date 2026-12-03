@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../lib/store.jsx';
 import { fmtMoney, fmtDate, fmtNum, downloadCSV, todayISO, uid } from '../lib/utils.js';
-import { Modal, Confirm, Pill, Empty, Pagination, SortTh, toast } from '../components/ui.jsx';
+import { Modal, Confirm, Pill, Empty, Pagination, SortTh, toast, Icon } from '../components/ui.jsx';
 
 export default function Purchases() {
   const { db, add, update, remove, supplierById, stock } = useStore();
@@ -63,7 +63,7 @@ export default function Purchases() {
           ))}
         </div>
         <div className="spacer" />
-        <button className="btn" onClick={exportCSV}>⬇ Export CSV</button>
+        <button className="btn" onClick={exportCSV}>Export CSV</button>
         <button className="btn primary" onClick={() => setForm({ supplierId: db.suppliers[0]?.id || '', date: todayISO(), ref: '', product: 'Bulk Water', volumeKL: 100, costPerKL: db.suppliers[0]?.ratePerKL || 20, deliveryFee: 1200, status: 'received', notes: '' })}>+ Record purchase</button>
       </div>
 
@@ -87,8 +87,8 @@ export default function Purchases() {
             <td><Pill status={p.status} /></td>
             <td><div className="row-actions">
               {p.status === 'pending' && <button className="btn small" onClick={() => { update('purchases', p.id, { status: 'received' }); toast('Marked as received — stock updated'); }}>Mark received</button>}
-              <button className="btn small" onClick={() => setForm(p)}>Edit</button>
-              <button className="btn small danger" onClick={() => setDel(p)}>Delete</button>
+              <button className="act-btn" title="Edit" aria-label="Edit" onClick={() => setForm(p)}><Icon name="edit" size={15} /></button>
+              <button className="act-btn danger" title="Delete" aria-label="Delete" onClick={() => setDel(p)}><Icon name="trash" size={15} /></button>
             </div></td>
           </tr>
         ))}</tbody>

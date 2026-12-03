@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../lib/store.jsx';
 import { fmtMoney, fmtDate, fmtNum, uid } from '../lib/utils.js';
-import { Modal, Confirm, Empty, Pagination, Pill, toast } from '../components/ui.jsx';
+import { Modal, Confirm, Empty, Pagination, Pill, toast, Icon } from '../components/ui.jsx';
 
 export default function Suppliers() {
   const { db, add, update, remove } = useStore();
@@ -44,9 +44,9 @@ export default function Suppliers() {
             <td className="num">{fmtNum(volumeOf(s.id))} kL</td>
             <td className="num">{fmtMoney(spendOf(s.id), cur)}</td>
             <td><div className="row-actions">
-              <button className="btn small" onClick={() => setDetail(s)}>View</button>
-              <button className="btn small" onClick={() => setForm(s)}>Edit</button>
-              <button className="btn small danger" onClick={() => setDel(s)}>Delete</button>
+              <button className="act-btn" title="View" aria-label="View" onClick={() => setDetail(s)}><Icon name="eye" size={15} /></button>
+              <button className="act-btn" title="Edit" aria-label="Edit" onClick={() => setForm(s)}><Icon name="edit" size={15} /></button>
+              <button className="act-btn danger" title="Delete" aria-label="Delete" onClick={() => setDel(s)}><Icon name="trash" size={15} /></button>
             </div></td>
           </tr>
         ))}</tbody>

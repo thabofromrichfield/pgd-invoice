@@ -38,7 +38,7 @@ export default function Activity() {
           {KINDS.map((k) => <button key={k} className={`chip ${filter === k ? 'active' : ''}`} onClick={() => setFilter(k)}>{k === 'all' ? 'All' : k[0].toUpperCase() + k.slice(1)}</button>)}
         </div>
         <div className="spacer" />
-        <button className="btn" onClick={exportCSV}>⬇ Export CSV</button>
+        <button className="btn" onClick={exportCSV}>Export CSV</button>
         <button className="btn danger" onClick={() => setConfirmClear(true)}>Clear log</button>
       </div>
       <div className="card"><div className="table-wrap"><table>

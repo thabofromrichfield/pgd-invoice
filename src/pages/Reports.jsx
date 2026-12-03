@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useStore } from '../lib/store.jsx';
 import { fmtMoney, fmtNum, calcInvoice, invoiceLitres, downloadCSV } from '../lib/utils.js';
-import { BarChart, LineChart, toast } from '../components/ui.jsx';
+import { BarChart, AreaChart, Icon, toast } from '../components/ui.jsx';
 
 export default function Reports() {
   const { db, invoiceTotal, invoicePaid, displayStatus, clientById, supplierById, stock } = useStore();
@@ -18,22 +18,29 @@ export default function Reports() {
   const litresSold = live.reduce((s, i) => s + invoiceLitres(i), 0);
   const margin = revenue - waterCost;
 
+  // 6 months ending at the latest activity inside the selected range
   const monthly = useMemo(() => {
-    const months = []; const now = new Date();
+    const dates = [...db.invoices.map((i) => i.issueDate), ...db.purchases.map((p) => p.date)].filter((d) => d && inRange(d)).sort();
+    const toDate = new Date(to + 'T00:00:00'); const now = new Date();
+    let end = dates.length ? new Date(dates[dates.length - 1] + 'T00:00:00') : (toDate < now ? toDate : now);
+    const months = [];
     for (let k = 5; k >= 0; k--) {
-      const d = new Date(now.getFullYear(), now.getMonth() - k, 1);
+      const d = new Date(end.getFullYear(), end.getMonth() - k, 1);
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-      const value = db.invoices.filter((i) => i.status !== 'cancelled' && i.issueDate.startsWith(key)).reduce((s, i) => s + invoiceTotal(i), 0);
-      months.push({ label: d.toLocaleDateString('en-ZA', { month: 'short' }), value, display: fmtMoney(value, cur) });
+      const value = db.invoices.filter((i) => !['cancelled', 'draft'].includes(i.status) && (i.issueDate || '').startsWith(key)).reduce((s, i) => s + invoiceTotal(i), 0);
+      const cost = db.purchases.filter((p) => p.status === 'received' && (p.date || '').startsWith(key))
+        .reduce((s, p) => s + (Number(p.volumeKL) || 0) * (Number(p.costPerKL) || 0) + (Number(p.deliveryFee) || 0), 0);
+      months.push({ label: d.toLocaleDateString('en-ZA', { month: 'short' }), value, display: `Revenue ${fmtMoney(value, cur)}`, compare: cost, compareDisplay: `Water cost ${fmtMoney(cost, cur)}` });
     }
     return months;
-  }, [db.invoices]);
+  }, [db.invoices, db.purchases, from, to]);
+  const short = (v) => (v >= 1000 ? `${cur}${Math.round(v / 1000)}k` : `${cur}${Math.round(v)}`);
 
   const topClients = useMemo(() => {
     const map = new Map();
     live.forEach((i) => map.set(i.clientId, (map.get(i.clientId) || 0) + invoiceTotal(i)));
     return [...map.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6)
-      .map(([id, v]) => ({ label: (clientById(id)?.name || '—').slice(0, 14), value: v, display: fmtMoney(v, cur) }));
+      .map(([id, v]) => ({ label: clientById(id)?.name || '—', value: v, display: fmtMoney(v, cur) }));
   }, [live]);
 
   const supplierSpend = useMemo(() => {
@@ -43,7 +50,7 @@ export default function Reports() {
       map.set(p.supplierId, (map.get(p.supplierId) || 0) + v);
     });
     return [...map.entries()].sort((a, b) => b[1] - a[1])
-      .map(([id, v]) => ({ label: (supplierById(id)?.name || '—').slice(0, 16), value: v, display: fmtMoney(v, cur) }));
+      .map(([id, v]) => ({ label: supplierById(id)?.name || '—', value: v, display: fmtMoney(v, cur) }));
   }, [db.purchases, from, to]);
 
   const aging = useMemo(() => {
@@ -58,7 +65,8 @@ export default function Reports() {
         if (days <= 30) buckets['1–30 days'] += bal; else if (days <= 60) buckets['31–60 days'] += bal; else buckets['60+ days'] += bal;
       }
     });
-    return Object.entries(buckets).map(([label, value]) => ({ label, value, display: fmtMoney(value, cur) }));
+    const colors = ['#2ECC71', '#F7A928', '#F05A28', '#C0392B'];
+    return Object.entries(buckets).map(([label, value], i) => ({ label, value, display: fmtMoney(value, cur), color: colors[i] }));
   }, [db.invoices, db.payments]);
 
   const exportSummary = () => {
@@ -81,8 +89,8 @@ export default function Reports() {
         <label className="small muted">From <input type="date" className="input" style={{ width: 'auto' }} value={from} onChange={(e) => setFrom(e.target.value)} /></label>
         <label className="small muted">To <input type="date" className="input" style={{ width: 'auto' }} value={to} onChange={(e) => setTo(e.target.value)} /></label>
         <div className="spacer" />
-        <button className="btn" onClick={() => window.print()}>🖨 Print report</button>
-        <button className="btn primary" onClick={exportSummary}>⬇ Export CSV</button>
+        <button className="btn" onClick={() => window.print()}>Print report</button>
+        <button className="btn primary" onClick={exportSummary}>Export CSV</button>
       </div>
 
       <div className="grid kpi">
@@ -93,8 +101,17 @@ export default function Reports() {
         <div className="card kpi"><div className="label">Water sold</div><div className="value">{fmtNum(litresSold / 1000)} kL</div><div className="hint">{fmtNum(litresSold)} litres</div></div>
       </div>
 
-      <div className="grid two" style={{ marginTop: 16 }}>
-        <div className="card"><h3>Revenue trend — last 6 months</h3><LineChart data={monthly} /></div>
+      <div className="grid charts" style={{ marginTop: 18 }}>
+        <div className="chart-card">
+          <div className="card-head-row"><h2 className="card-heading">Revenue vs Water Cost</h2><span className="card-period">6-month trend</span></div>
+          <div className="booking-chart-wrap">
+            <AreaChart data={monthly} compare fmtY={short} />
+            <div className="booking-legend">
+              <div className="legend-item-small"><span className="legend-dot-sm" style={{ backgroundColor: '#F7B93E' }} />Revenue</div>
+              <div className="legend-item-small"><span className="legend-dot-sm" style={{ backgroundColor: '#3B66F5' }} />Water cost</div>
+            </div>
+          </div>
+        </div>
         <div className="card"><h3>Top clients by invoiced value</h3><BarChart data={topClients} /></div>
         <div className="card"><h3>Supplier spend (water bought)</h3><BarChart data={supplierSpend} /></div>
         <div className="card"><h3>Outstanding balance aging</h3><BarChart data={aging} /></div>

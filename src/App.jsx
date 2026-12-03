@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useStore } from './lib/store.jsx';
-import { DropLogo, Toasts, toast } from './components/ui.jsx';
+import { DropLogo, Icon, Toasts, toast } from './components/ui.jsx';
 import { GlobalSearch, NotificationsBell, UserMenu, Breadcrumbs, HelpModal } from './components/chrome.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import Invoices from './pages/Invoices.jsx';
@@ -16,17 +16,17 @@ import Settings from './pages/Settings.jsx';
 
 const NAV = [
   { group: 'Main' },
-  { id: 'dashboard', label: 'Dashboard', icon: '📊', title: 'Dashboard', sub: 'Overview of water bought, sold and invoiced' },
-  { id: 'invoices', label: 'Invoices', icon: '🧾', title: 'Invoices', sub: 'Invoice clients for all water sold' },
-  { id: 'clients', label: 'Clients', icon: '👥', title: 'Clients', sub: 'Companies & households you sell water to' },
-  { id: 'suppliers', label: 'Suppliers', icon: '🏭', title: 'Suppliers', sub: 'Trusted water supply companies you buy from' },
-  { id: 'purchases', label: 'Purchases', icon: '💧', title: 'Water Purchases', sub: 'Water bought from suppliers — builds your stock' },
-  { id: 'payments', label: 'Payments', icon: '💳', title: 'Payments', sub: 'Payments received from clients' },
+  { id: 'dashboard', label: 'Dashboard', icon: 'home', title: 'Dashboard', sub: 'Overview of water bought, sold and invoiced' },
+  { id: 'invoices', label: 'Invoices', icon: 'invoice', title: 'Invoices', sub: 'Invoice clients for all water sold' },
+  { id: 'clients', label: 'Clients', icon: 'clients', title: 'Clients', sub: 'Companies & households you sell water to' },
+  { id: 'suppliers', label: 'Suppliers', icon: 'supplier', title: 'Suppliers', sub: 'Trusted water supply companies you buy from' },
+  { id: 'purchases', label: 'Purchases', icon: 'drop', title: 'Water Purchases', sub: 'Water bought from suppliers — builds your stock' },
+  { id: 'payments', label: 'Payments', icon: 'card', title: 'Payments', sub: 'Payments received from clients' },
   { group: 'Insights' },
-  { id: 'reports', label: 'Reports', icon: '📈', title: 'Reports', sub: 'Revenue, margins, supplier spend & aging' },
-  { id: 'activity', label: 'Activity Log', icon: '🕘', title: 'Activity Log', sub: 'Audit trail — who did what, and when' },
+  { id: 'reports', label: 'Reports', icon: 'chart', title: 'Reports', sub: 'Revenue, margins, supplier spend & aging' },
+  { id: 'activity', label: 'Activity Log', icon: 'clock', title: 'Activity Log', sub: 'Audit trail — who did what, and when' },
   { group: 'System' },
-  { id: 'settings', label: 'Settings', icon: '⚙️', title: 'Settings', sub: 'Company profile, notifications & data backup' },
+  { id: 'settings', label: 'Settings', icon: 'settings', title: 'Settings', sub: 'Company profile, notifications & data backup' },
 ];
 
 export default function App() {
@@ -57,81 +57,104 @@ export default function App() {
   const overdueCount = db.invoices.filter((i) => displayStatus(i) === 'overdue').length;
 
   const nav = (
-    <nav className="nav">
+    <ul className="nav-list">
       {NAV.map((n, i) => n.group ? (
-        <div key={`g${i}`} className="nav-group">{n.group}</div>
+        <li key={`g${i}`} className="nav-group">{n.group}</li>
       ) : (
-        <button key={n.id} className={page === n.id ? 'active' : ''} onClick={() => go(n.id)} title={n.label}>
-          <span className="ico">{n.icon}</span><span className="nav-label">{n.label}</span>
-          {n.id === 'invoices' && overdueCount > 0 && <span className="badge">{overdueCount}</span>}
-        </button>
+        <li key={n.id}>
+          <button className={`nav-item ${page === n.id ? 'active' : ''}`} onClick={() => go(n.id)} title={n.label}>
+            <span className="nav-icon"><Icon name={n.icon} size={16} /></span>
+            <span className="nav-label">{n.label}</span>
+            {n.id === 'invoices' && overdueCount > 0 && <span className="badge">{overdueCount}</span>}
+          </button>
+        </li>
       ))}
-    </nav>
+    </ul>
   );
 
+  const brand = (
+    <div className="brand">
+      <DropLogo size={38} />
+      <div className="nav-label"><div className="brand-name">Visionaries</div><div className="brand-sub">Water · Invoicing</div></div>
+    </div>
+  );
+
+  const shapes = (
+    <svg className="sidebar-shapes" viewBox="0 0 140 140" fill="none" aria-hidden="true">
+      <circle cx="16" cy="126" r="68" fill="#2D5BFF" />
+      <circle cx="12" cy="84" r="34" fill="#C4F0D5" />
+      <circle cx="38" cy="60" r="14" fill="#F7A928" />
+    </svg>
+  );
+
+  const initials = (db.user.name || 'A').split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+  const toggleMenu = () => (window.innerWidth <= 860 ? setDrawer(true) : setCollapsed((c) => !c));
+
   return (
-    <div className="layout">
-      {/* desktop sidebar */}
-      <aside className={`sidebar ${collapsed ? 'collapsed' : ''}`}>
-        <div className="brand">
-          <DropLogo />
-          <div className="nav-label"><h1>Visionaries Water</h1><p>Invoice System</p></div>
-          <button className="collapse-btn" onClick={() => setCollapsed((c) => !c)} title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>{collapsed ? '»' : '«'}</button>
-        </div>
-        {nav}
-        <div className="side-foot nav-label">
-          {db.settings.companyName}<br />{db.settings.phone}<br />{db.settings.email}
-        </div>
-      </aside>
+    <div className="app-frame">
+      <div className="dot-matrix-tl" aria-hidden="true" />
+      <div className="dot-matrix-br" aria-hidden="true" />
 
-      {/* mobile drawer */}
-      {drawer && (
-        <>
-          <div className="drawer-overlay" onClick={() => setDrawer(false)} />
-          <aside className="sidebar drawer">
-            <div className="brand">
-              <DropLogo />
-              <div><h1>Visionaries Water</h1><p>Invoice System</p></div>
-              <button className="collapse-btn" onClick={() => setDrawer(false)} title="Close menu">✕</button>
+      <div className="dashboard-shell">
+        {/* desktop sidebar */}
+        <aside className={`sidebar ${collapsed ? 'collapsed' : ''}`}>
+          {brand}
+          {nav}
+          {shapes}
+        </aside>
+
+        {/* mobile drawer */}
+        {drawer && (
+          <>
+            <div className="drawer-overlay" onClick={() => setDrawer(false)} />
+            <aside className="sidebar drawer">
+              <button className="drawer-close" onClick={() => setDrawer(false)} aria-label="Close menu"><Icon name="x" size={18} /></button>
+              {brand}
+              {nav}
+              {shapes}
+            </aside>
+          </>
+        )}
+
+        <div className="main-area">
+          <header className="top-header">
+            <div className="th-left">
+              <button className="icon-btn" onClick={back} disabled={hist.length <= 1} aria-label="Back" title="Back"><Icon name="back" size={17} /></button>
+              <div className="th-title">
+                <Breadcrumbs page={page} label={meta?.title || page} onHome={() => go('dashboard')} />
+                <h2>{meta?.title}</h2>
+              </div>
             </div>
-            {nav}
-          </aside>
-        </>
-      )}
+            <div className="th-right">
+              <GlobalSearch go={go} />
+              <button className="icon-btn" onClick={() => setTheme(db.theme === 'dark' ? 'light' : 'dark')} aria-label="Toggle dark mode" title="Toggle dark mode">
+                <Icon name={db.theme === 'dark' ? 'sun' : 'moon'} size={17} />
+              </button>
+              <NotificationsBell go={go} />
+              <UserMenu go={go} initials={initials} onLogout={() => { logout(); toast('Signed out'); }} onHelp={() => setHelp(true)} />
+              <button className="menu-toggle" onClick={toggleMenu} aria-label="Toggle menu" title="Toggle menu">
+                <span className="line-short" /><span className="line-long" />
+              </button>
+            </div>
+          </header>
 
-      <div className="main">
-        <header className="topbar">
-          <button className="icon-btn hamburger" onClick={() => setDrawer(true)} aria-label="Open menu">☰</button>
-          <button className="icon-btn" onClick={back} disabled={hist.length <= 1} aria-label="Back" title="Back">←</button>
-          <div>
-            <Breadcrumbs page={page} label={meta?.title || page} onHome={() => go('dashboard')} />
-            <div className="sub">{meta?.sub}</div>
-          </div>
-          <div className="spacer" />
-          <GlobalSearch go={go} />
-          <button className="icon-btn" onClick={() => setTheme(db.theme === 'dark' ? 'light' : 'dark')} aria-label="Toggle dark mode" title="Toggle dark mode">
-            {db.theme === 'dark' ? '☀️' : '🌙'}
-          </button>
-          <NotificationsBell go={go} />
-          <UserMenu go={go} onLogout={() => { logout(); toast('Signed out'); }} onHelp={() => setHelp(true)} />
-        </header>
+          <main className="content">
+            {page === 'dashboard' && <Dashboard go={go} openInvoiceForm={openInvoiceForm} />}
+            {page === 'invoices' && <Invoices focusId={current.invoiceId} openInvoiceForm={openInvoiceForm} />}
+            {page === 'clients' && <Clients go={go} openInvoiceForm={openInvoiceForm} />}
+            {page === 'suppliers' && <Suppliers />}
+            {page === 'purchases' && <Purchases />}
+            {page === 'payments' && <Payments />}
+            {page === 'reports' && <Reports />}
+            {page === 'activity' && <Activity />}
+            {page === 'profile' && <Profile go={go} />}
+            {page === 'settings' && <Settings />}
+          </main>
 
-        <main className="content">
-          {page === 'dashboard' && <Dashboard go={go} openInvoiceForm={openInvoiceForm} />}
-          {page === 'invoices' && <Invoices focusId={current.invoiceId} openInvoiceForm={openInvoiceForm} />}
-          {page === 'clients' && <Clients go={go} openInvoiceForm={openInvoiceForm} />}
-          {page === 'suppliers' && <Suppliers />}
-          {page === 'purchases' && <Purchases />}
-          {page === 'payments' && <Payments />}
-          {page === 'reports' && <Reports />}
-          {page === 'activity' && <Activity />}
-          {page === 'profile' && <Profile go={go} />}
-          {page === 'settings' && <Settings />}
-        </main>
-
-        <footer className="footer">
-          Visionaries Water Invoice System v1.0 · {db.settings.companyName} · Data stored locally in this browser
-        </footer>
+          <footer className="footer">
+            © {new Date().getFullYear()} {db.settings.companyName} · Visionaries Water Invoice System v2.0
+          </footer>
+        </div>
       </div>
 
       {invForm && <InvoiceForm initial={invForm.initial} presetClientId={invForm.clientId} onClose={() => setInvForm(null)} />}
@@ -157,10 +180,12 @@ function Login({ onLogin }) {
   };
   return (
     <div className="login-wrap">
+      <div className="dot-matrix-tl" aria-hidden="true" />
+      <div className="dot-matrix-br" aria-hidden="true" />
       <form className="login-card" onSubmit={submit} noValidate>
-        <DropLogo size={64} />
-        <h1>Visionaries Water</h1>
-        <div className="tag">Invoice System — from trusted supplier to client</div>
+        <DropLogo size={150} full />
+        <h1>Welcome back</h1>
+        <div className="tag">Sign in to the Visionaries Water Invoice System</div>
         <div className="field"><label>Full name</label><input className="input" value={name} onChange={(e) => setName(e.target.value)} /></div>
         <div className="field"><label>Email</label><input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></div>
         <div className="field"><label>Password</label><input className="input" type="password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="••••••••" /></div>

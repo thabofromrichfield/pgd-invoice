@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../lib/store.jsx';
 import { fmtMoney, fmtDate } from '../lib/utils.js';
-import { useClickOutside, Modal, toast } from './ui.jsx';
+import { useClickOutside, Modal, Icon, toast } from './ui.jsx';
 
 /* ── global search (Ctrl+K) ── */
 export function GlobalSearch({ go }) {
@@ -34,7 +34,8 @@ export function GlobalSearch({ go }) {
 
   return (
     <div className="gsearch" ref={ref}>
-      <input ref={inputRef} className="input" placeholder="Search invoices, clients, suppliers…  (Ctrl+K)"
+      <span className="gsearch-ico"><Icon name="search" size={15} /></span>
+      <input ref={inputRef} className="input" placeholder="Search…   Ctrl+K"
         value={q} onChange={(e) => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} />
       {open && q.trim().length >= 2 && (
         <div className="dd-panel gsearch-panel">
@@ -81,7 +82,7 @@ export function NotificationsBell({ go }) {
   return (
     <div className="dd-wrap" ref={ref}>
       <button className="icon-btn" onClick={() => setOpen((o) => !o)} aria-label="Notifications" title="Notifications">
-        🔔{unreadCount > 0 && <span className="bell-badge">{unreadCount}</span>}
+        <Icon name="bell" size={17} />{unreadCount > 0 && <span className="bell-badge">{unreadCount}</span>}
       </button>
       {open && (
         <div className="dd-panel dd-wide">
@@ -107,18 +108,18 @@ export function NotificationsBell({ go }) {
 }
 
 /* ── user menu ── */
-export function UserMenu({ go, onLogout, onHelp }) {
+export function UserMenu({ go, onLogout, onHelp, initials }) {
   const { db } = useStore();
   const [open, setOpen] = useState(false);
   const ref = useClickOutside(() => setOpen(false));
   return (
     <div className="dd-wrap" ref={ref}>
-      <button className="user-chip" onClick={() => setOpen((o) => !o)} style={{ background: 'none', border: 0, padding: 0 }}>
-        <span style={{ textAlign: 'right' }}>
-          <span className="bold small" style={{ display: 'block' }}>{db.user.name}</span>
-          <span className="small muted">{db.user.role}</span>
+      <button className="user-profile" onClick={() => setOpen((o) => !o)} aria-label="Account menu">
+        <span className="avatar-wrap"><span className="avatar-inner">{initials || (db.user.name || 'A')[0].toUpperCase()}</span><span className="notif-dot" /></span>
+        <span className="user-info">
+          <span className="user-name">{db.user.name}</span>
+          <span className="user-role">{db.user.role || 'My Account'}</span>
         </span>
-        <span className="avatar">{(db.user.name || 'A')[0].toUpperCase()}</span>
       </button>
       {open && (
         <div className="dd-panel dd-menu">
@@ -137,9 +138,9 @@ export function UserMenu({ go, onLogout, onHelp }) {
 export function Breadcrumbs({ page, label, onHome }) {
   return (
     <nav className="breadcrumbs" aria-label="Breadcrumb">
-      <button className="link small" onClick={onHome}>Home</button>
-      <span className="muted">/</span>
-      <span className="small bold">{label}</span>
+      <button className="crumb-link" onClick={onHome}>Home</button>
+      <span className="crumb-sep">/</span>
+      <span className="crumb-cur">{label}</span>
     </nav>
   );
 }

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../lib/store.jsx';
 import { fmtMoney, fmtDate, downloadCSV } from '../lib/utils.js';
-import { Confirm, Empty, Pagination, toast } from '../components/ui.jsx';
+import { Confirm, Empty, Pagination, toast, Icon } from '../components/ui.jsx';
 
 export default function Payments() {
   const { db, remove, clientById } = useStore();
@@ -38,7 +38,7 @@ export default function Payments() {
         <input className="input search" placeholder="Search invoice, client or reference…" value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="spacer" />
         <span className="muted small">Total shown: <b>{fmtMoney(total, cur)}</b></span>
-        <button className="btn" onClick={exportCSV}>⬇ Export CSV</button>
+        <button className="btn" onClick={exportCSV}>Export CSV</button>
       </div>
       <div className="card"><div className="table-wrap"><table>
         <thead><tr><th>Date</th><th>Invoice</th><th>Client</th><th className="num">Amount</th><th>Method</th><th>Reference</th><th className="num">Actions</th></tr></thead>
@@ -49,7 +49,7 @@ export default function Payments() {
               <td>{fmtDate(p.date)}</td><td>{inv?.number || '—'}</td><td>{clientById(inv?.clientId)?.name || '—'}</td>
               <td className="num bold" style={{ color: 'var(--green)' }}>{fmtMoney(p.amount, cur)}</td>
               <td>{p.method}</td><td>{p.reference}</td>
-              <td><div className="row-actions"><button className="btn small danger" onClick={() => setDel(p)}>Delete</button></div></td>
+              <td><div className="row-actions"><button className="act-btn danger" title="Delete" aria-label="Delete" onClick={() => setDel(p)}><Icon name="trash" size={15} /></button></div></td>
             </tr>
           );
         })}</tbody>

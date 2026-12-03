@@ -16,6 +16,17 @@ clients for all the water sold on to them.
    → 💰 Get paid                       (Payments)
 ```
 
+## Design
+
+- **Brand:** Visionaries "V" constellation logo (`public/logo.png`, `public/logo-icon.png`,
+  `public/favicon.png`) used in the sidebar, login screen, favicon and printed invoices.
+- **Look & feel:** Plus Jakarta Sans; blue outer frame (`#2554D9`) with dot-matrix accents;
+  rounded white app shell; dark sidebar (`#1B2331`) with orange (`#F7A928`) active item and
+  tab notch; pastel metric cards (lavender / cream / peach / ice); soft chart cards.
+- **Dashboard:** deliberately minimal — 4 metric cards with sparklines, recent invoices
+  (filterable), Revenue vs Water Cost trend, and Invoice Status donut.
+- Full dark mode, responsive down to mobile (slide-in drawer).
+
 ## Features
 
 - **Dashboard** — total invoiced, collected, outstanding/overdue, water purchase

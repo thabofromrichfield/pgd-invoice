@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../lib/store.jsx';
 import { fmtMoney, fmtDate, calcInvoice, downloadCSV, PAY_METHODS, todayISO, uid, timeAgo } from '../lib/utils.js';
-import { Modal, Confirm, Pill, Empty, Pagination, SortTh, toast } from '../components/ui.jsx';
+import { Modal, Confirm, Pill, Empty, Pagination, SortTh, toast, Icon } from '../components/ui.jsx';
 
 export default function Invoices({ focusId, openInvoiceForm }) {
   const { db, add, update, remove, clientById, invoiceTotal, invoicePaid, invoiceBalance, displayStatus, logActivity } = useStore();
@@ -90,7 +90,7 @@ export default function Invoices({ focusId, openInvoiceForm }) {
           ))}
         </div>
         <div className="spacer" />
-        <button className="btn" onClick={exportCSV}>⬇ Export CSV</button>
+        <button className="btn" onClick={exportCSV}>Export CSV</button>
         <button className="btn primary" onClick={() => openInvoiceForm(null)}>+ New invoice</button>
       </div>
 
@@ -128,10 +128,10 @@ export default function Invoices({ focusId, openInvoiceForm }) {
                 <td className="num">{fmtMoney(invoiceBalance(i), cur)}</td>
                 <td><Pill status={displayStatus(i)} /></td>
                 <td><div className="row-actions">
-                  <button className="btn small" onClick={() => setViewId(i.id)}>View</button>
-                  <button className="btn small" onClick={() => openInvoiceForm(i)}>Edit</button>
+                  <button className="act-btn" title="View" aria-label="View" onClick={() => setViewId(i.id)}><Icon name="eye" size={15} /></button>
+                  <button className="act-btn" title="Edit" aria-label="Edit" onClick={() => openInvoiceForm(i)}><Icon name="edit" size={15} /></button>
                   {invoiceBalance(i) > 0 && i.status !== 'cancelled' && <button className="btn small primary" onClick={() => setPayFor(i)}>Pay</button>}
-                  <button className="btn small danger" onClick={() => setConfirmDel(i)}>Delete</button>
+                  <button className="act-btn danger" title="Delete" aria-label="Delete" onClick={() => setConfirmDel(i)}><Icon name="trash" size={15} /></button>
                 </div></td>
               </tr>
             ))}
@@ -193,7 +193,7 @@ function InvoiceView({ inv, onClose, onEdit, onPay, onDuplicate, onStatus }) {
         <div className="head">
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <svg width="40" height="40" viewBox="0 0 100 100"><path d="M50 4 C50 4 14 46 14 66 a36 36 0 0 0 72 0 C86 46 50 4 50 4Z" fill="#0ea5e9" /></svg>
+              <img className="inv-logo" src="/logo-icon.png" alt="Visionaries" />
               <div><h2>{s.companyName}</h2><div className="small muted">{s.tagline}</div></div>
             </div>
             <div className="small" style={{ marginTop: 10 }}>{s.address}<br />{s.phone} · {s.email}<br />{s.regNo} · {s.vatNo}</div>

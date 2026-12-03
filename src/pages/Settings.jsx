@@ -79,7 +79,7 @@ export default function Settings() {
         <h3>Data backup</h3>
         <p className="small muted">All data is stored in this browser (localStorage). Export a full backup regularly, or restore one. A production-ready Supabase schema is included in <code>supabase/schema.sql</code>.</p>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <button className="btn" onClick={doExport}>⬇ Export backup (JSON)</button>
+          <button className="btn" onClick={doExport}>Export backup (JSON)</button>
           <button className="btn" onClick={() => fileRef.current?.click()}>⬆ Restore backup</button>
           <input ref={fileRef} type="file" accept="application/json" style={{ display: 'none' }} onChange={doImport} />
           <button className="btn danger" onClick={() => setConfirmReset(true)}>Reset all data to demo seed</button>
